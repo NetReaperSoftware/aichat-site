@@ -8,7 +8,7 @@ import { ProfileDialog } from '../components/ProfileDialog.tsx';
 import { matchesRating, RatingFilter, useRating } from '../components/RatingFilter.tsx';
 import { getProfile, listChats, type Chat, type Profile } from '../data.ts';
 import { charactersLink, chatsLink, openChat } from '../navigation.ts';
-import { matchesSearch, tagLabel, tagsInUse, tagsOf } from '../tags.ts';
+import { matchesSearch, tagsInUse, tagsOf } from '../tags.ts';
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong.';
 
@@ -90,7 +90,7 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
                                 <span className="card-text">
                                     <strong>{character.name}{character.nsfw && <span className="badge">18+</span>}</strong>
                                     <span>{character.tagline}</span>
-                                    <span className="tags">{tagsOf(character).map(tagLabel).join(' · ')}</span>
+                                    <span className="tags">{tagsOf(character).join(' · ')}</span>
                                 </span>
                             </button>
                         ))}
