@@ -1,0 +1,96 @@
+import { supabase } from './supabaseClient.ts';
+
+// The user's own chats, straight from Supabase. Row-level security limits every query to them.
+export interface Chat {
+    id: string;
+    character_id: string;
+    title: string;
+    updated_at: string;
+}
+
+export interface Version {
+    id: string;
+    variant_index: number;
+    content: string;
+}
+
+export interface Message {
+    id: string;
+    position: number;
+    role: 'user' | 'assistant';
+    selected_variant: number;
+    message_variants: Version[];
+}
+
+export const PAGE_SIZE = 100;
+export const STORED_LIMIT = 8000;
+
+interface Result<T> {
+    data: T;
+    error: { message: string } | null;
+}
+
+function check<T>({ data, error }: Result<T>): NonNullable<T> {
+    if (error) {
+        console.error(error);
+        throw new Error('Your saved chats cannot be reached. Try again soon.');
+    }
+    return data as NonNullable<T>;
+}
+
+/** Updates and deletions that match no row are not errors for the database, but they are for the user. */
+function checkChanged(result: Result<unknown[] | null>): void {
+    if (check(result).length === 0) throw new Error('This was already deleted.');
+}
+
+export async function listChats(): Promise<Chat[]> {
+    return check(await supabase.from('chats').select('id, character_id, title, updated_at')
+        .order('updated_at', { ascending: false }).limit(200));
+}
+
+export async function getChat(id: string): Promise<Chat | null> {
+    const result = await supabase.from('chats').select('id, character_id, title, updated_at').eq('id', id).maybeSingle();
+    // A malformed id in the address is simply a chat that does not exist.
+    if (result.error?.code === '22P02') return null;
+    return check<Chat | null>(result);
+}
+
+export async function renameChat(id: string, title: string): Promise<void> {
+    checkChanged(await supabase.from('chats').update({ title }).eq('id', id).select('id'));
+}
+
+export async function deleteChat(id: string): Promise<void> {
+    check(await supabase.from('chats').delete().eq('id', id).select('id'));
+}
+
+/** The newest page of messages, or the page before a given position. Oldest first. */
+export async function listMessages(chatId: string, before?: number): Promise<Message[]> {
+    let query = supabase.from('messages')
+        .select('id, position, role, selected_variant, message_variants(id, variant_index, content)')
+        .eq('chat_id', chatId);
+    if (before !== undefined) query = query.lt('position', before);
+    const messages = check(await query.order('position', { ascending: false }).limit(PAGE_SIZE)) as Message[];
+    for (const message of messages) message.message_variants.sort((a, b) => a.variant_index - b.variant_index);
+    return messages.reverse();
+}
+
+export async function selectVersion(messageId: string, index: number): Promise<void> {
+    checkChanged(await supabase.from('messages').update({ selected_variant: index }).eq('id', messageId).select('id'));
+}
+
+export async function editVersion(versionId: string, content: string): Promise<void> {
+    checkChanged(await supabase.from('message_variants').update({ content }).eq('id', versionId).select('id'));
+}
+
+export async function deleteMessagesFrom(chatId: string, position: number): Promise<void> {
+    check(await supabase.from('messages').delete().eq('chat_id', chatId).gte('position', position).select('id'));
+}
+
+export async function getDisplayName(): Promise<string> {
+    const profile = check<{ display_name: string } | null>(await supabase.from('profiles').select('display_name').maybeSingle());
+    return profile?.display_name ?? 'User';
+}
+
+export async function setDisplayName(userId: string, name: string): Promise<void> {
+    checkChanged(await supabase.from('profiles').update({ display_name: name }).eq('user_id', userId).select('user_id'));
+}

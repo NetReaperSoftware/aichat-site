@@ -6,6 +6,7 @@
     "start": "node --env-file-if-exists=.env src/index.ts",
     "dev": "node --watch --env-file-if-exists=.env src/index.ts",
     "check-access": "node --env-file-if-exists=.env scripts/check-access.ts",
+    "preview": "node scripts/preview.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

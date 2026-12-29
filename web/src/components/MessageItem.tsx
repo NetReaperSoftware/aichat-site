@@ -1,0 +1,72 @@
+import { useState } from 'react';
+import { STORED_LIMIT, type Message } from '../data.ts';
+import { splitItalics } from '../messages.ts';
+
+export function MessageText({ text }: { text: string }) {
+    return (
+        <div className="text">
+            {splitItalics(text).map((part, index) => part.italic ? <em key={index}>{part.text}</em> : part.text)}
+        </div>
+    );
+}
+
+interface Props {
+    message: Message;
+    author: string;
+    isLatest: boolean;
+    /** True while a reply is being written or a change is being saved. */
+    busy: boolean;
+    /** Missing when the character has nothing to answer yet. */
+    onRegenerate: (() => void) | undefined;
+    onSelect: (index: number) => void;
+    onEdit: (versionId: string, content: string) => Promise<boolean>;
+    onDelete: () => void;
+}
+
+export function MessageItem({ message, author, isLatest, busy, onRegenerate, onSelect, onEdit, onDelete }: Props) {
+    const [draft, setDraft] = useState<string | null>(null);
+    const versions = message.message_variants;
+    const shown = versions.findIndex(version => version.variant_index === message.selected_variant);
+    const version = versions[shown];
+    if (!version) return null;
+
+    const select = (index: number) => {
+        const target = versions[index];
+        if (target) onSelect(target.variant_index);
+    };
+
+    async function save() {
+        const content = draft?.trim();
+        if (content && version && await onEdit(version.id, content)) setDraft(null);
+    }
+
+    return (
+        <article className={`message ${message.role}`} aria-label={`Message from ${author}`}>
+            {draft === null ? <MessageText text={version.content} /> : (
+                <div className="edit">
+                    <textarea aria-label="Edit message" value={draft} maxLength={STORED_LIMIT} autoFocus
+                        onChange={event => setDraft(event.target.value)}
+                        onKeyDown={event => { if (event.key === 'Escape') setDraft(null); }} />
+                    <div className="actions">
+                        <button onClick={() => setDraft(null)}>Cancel</button>
+                        <button className="primary" disabled={busy || !draft.trim()} onClick={() => void save()}>Save</button>
+                    </div>
+                </div>
+            )}
+            {draft === null && (
+                <div className="tools">
+                    {isLatest && versions.length > 1 && (
+                        <span className="versions">
+                            <button className="small" aria-label="Previous version" disabled={busy || shown === 0} onClick={() => select(shown - 1)}>‹</button>
+                            <span aria-label={`Version ${shown + 1} of ${versions.length}`}>{shown + 1}/{versions.length}</span>
+                            <button className="small" aria-label="Next version" disabled={busy || shown === versions.length - 1} onClick={() => select(shown + 1)}>›</button>
+                        </span>
+                    )}
+                    {isLatest && onRegenerate && <button className="small" disabled={busy} onClick={onRegenerate}>Regenerate</button>}
+                    <button className="small" disabled={busy} onClick={() => setDraft(version.content)}>Edit</button>
+                    {message.position > 0 && <button className="small" disabled={busy} onClick={onDelete}>Delete</button>}
+                </div>
+            )}
+        </article>
+    );
+}
