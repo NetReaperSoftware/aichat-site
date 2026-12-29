@@ -5,6 +5,7 @@
   "workspaces": ["backend"],
   "engines": { "node": ">=24" },
   "scripts": {
+    "check-access": "npm run check-access --workspace backend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   }
