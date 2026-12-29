@@ -1,18 +1,29 @@
 import { expect, test } from 'vitest';
 import type { Character } from '../src/api.ts';
 import type { Message } from '../src/data.ts';
-import { mergeNewest, splitItalics } from '../src/messages.ts';
+import { mergeNewest, splitFormatting } from '../src/messages.ts';
 import { readJsonLines } from '../src/stream.ts';
 import { matchesSearch, tagsInUse } from '../src/tags.ts';
 
-test('only paired asterisks around words become italic', () => {
-    expect(splitItalics('*She nods.* "Hi" <b>x</b>')).toEqual([
-        { text: 'She nods.', italic: true },
-        { text: ' "Hi" <b>x</b>', italic: false },
+test('formatting needs paired marks around words, and HTML stays text', () => {
+    expect(splitFormatting('*She nods.* "Hi" <b>x</b>')).toEqual([
+        { text: 'She nods.', style: 'italic' },
+        { text: ' "Hi" <b>x</b>', style: 'plain' },
     ]);
-    for (const text of ['2 * 3 * 4', '*open', '**', '*one\ntwo*']) {
-        expect(splitItalics(text)).toEqual([{ text, italic: false }]);
+    for (const text of ['2 * 3 * 4', '*open', '**', '**open', '*one\ntwo*', '#1 fan', 'Room # 4']) {
+        expect(splitFormatting(text)).toEqual([{ text, style: 'plain' }]);
     }
+});
+
+test('headings and bold labels are shown without their marks', () => {
+    expect(splitFormatting('# **Cabin**\n**Door:** oak, *very* old')).toEqual([
+        { text: 'Cabin', style: 'bold' },
+        { text: '\n', style: 'plain' },
+        { text: 'Door:', style: 'bold' },
+        { text: ' oak, ', style: 'plain' },
+        { text: 'very', style: 'italic' },
+        { text: ' old', style: 'plain' },
+    ]);
 });
 
 test('reads lines and characters that are split over chunks', async () => {

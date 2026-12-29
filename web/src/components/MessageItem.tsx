@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { STORED_LIMIT, type Message } from '../data.ts';
-import { splitItalics } from '../messages.ts';
+import { splitFormatting } from '../messages.ts';
 
 export function MessageText({ text }: { text: string }) {
     return (
         <div className="text">
-            {splitItalics(text).map((part, index) => part.italic ? <em key={index}>{part.text}</em> : part.text)}
+            {splitFormatting(text).map((part, index) => {
+                if (part.style === 'italic') return <em key={index}>{part.text}</em>;
+                if (part.style === 'bold') return <strong key={index}>{part.text}</strong>;
+                return part.text;
+            })}
         </div>
     );
 }

@@ -2,19 +2,24 @@ import type { Message } from './data.ts';
 
 export interface TextPart {
     text: string;
-    italic: boolean;
+    style: 'plain' | 'italic' | 'bold';
 }
 
-/** Splits *italic* parts from the rest. Everything stays plain text, never HTML. */
-export function splitItalics(text: string): TextPart[] {
+// In this order: a "# Heading" line, **bold** (or ***both***), *italic*.
+const FORMATTED = /^#{1,6}[ \t]+(\S.*)$|(\*{2,3})([^\s*](?:[^*\n]*[^\s*])?)\2|\*([^\s*](?:[^*\n]*[^\s*])?)\*/gm;
+
+/** Finds bold, italic and heading parts. Everything stays plain text, never HTML. */
+export function splitFormatting(text: string): TextPart[] {
     const parts: TextPart[] = [];
     let end = 0;
-    for (const match of text.matchAll(/\*([^\s*](?:[^*\n]*[^\s*])?)\*/g)) {
-        if (match.index > end) parts.push({ text: text.slice(end, match.index), italic: false });
-        parts.push({ text: match[1] ?? '', italic: true });
-        end = match.index + match[0].length;
+    for (const match of text.matchAll(FORMATTED)) {
+        const [whole, heading, , bold, italic] = match;
+        if (match.index > end) parts.push({ text: text.slice(end, match.index), style: 'plain' });
+        if (italic !== undefined) parts.push({ text: italic, style: 'italic' });
+        else parts.push({ text: bold ?? heading?.replaceAll('*', '') ?? '', style: 'bold' });
+        end = match.index + whole.length;
     }
-    if (end < text.length) parts.push({ text: text.slice(end), italic: false });
+    if (end < text.length) parts.push({ text: text.slice(end), style: 'plain' });
     return parts;
 }
 
