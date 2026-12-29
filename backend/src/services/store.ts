@@ -1,4 +1,5 @@
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
+import { resolveSettings, type ReplySettings } from '../config.ts';
 import type { ChatTurn } from './prompt.ts';
 
 export class NotFoundError extends Error {}
@@ -12,6 +13,7 @@ export interface StoredMessage extends ChatTurn {
 export interface StoredChat {
     id: string;
     characterId: string;
+    settings: ReplySettings;
     messages: StoredMessage[];
 }
 
@@ -87,14 +89,14 @@ export class ChatStore {
 
     async loadChat(id: string): Promise<StoredChat> {
         const [chatResult, messagesResult] = await Promise.all([
-            this.#client.from('chats').select('id, character_id').eq('id', id).maybeSingle(),
+            this.#client.from('chats').select('*').eq('id', id).maybeSingle(),
             this.#client.from('messages')
                 .select('id, role, selected_variant, message_variants(variant_index, content)')
                 .eq('chat_id', id)
                 .order('position', { ascending: false })
                 .limit(HISTORY_LIMIT),
         ]);
-        const chat = unwrap<{ id: string; character_id: string }>(chatResult);
+        const chat = unwrap<{ id: string; character_id: string } & Record<string, unknown>>(chatResult);
         const rows = unwrap<{
             id: string;
             role: ChatTurn['role'];
@@ -105,7 +107,7 @@ export class ChatStore {
             const variant = row.message_variants.find(item => item.variant_index === row.selected_variant);
             return variant ? [{ id: row.id, role: row.role, content: variant.content }] : [];
         });
-        return { id: chat.id, characterId: chat.character_id, messages };
+        return { id: chat.id, characterId: chat.character_id, settings: resolveSettings(chat), messages };
     }
 
     async appendMessage(chatId: string, role: ChatTurn['role'], content: string): Promise<string> {

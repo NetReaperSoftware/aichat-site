@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express from 'express';
-import { limits } from './config.ts';
+import { defaultSettings, limits, settingLimits } from './config.ts';
 import { handleErrors, HttpError } from './errors.ts';
 import { requireUser } from './middleware/auth.ts';
 import { chatRoutes } from './routes/chats.ts';
@@ -36,6 +36,10 @@ export function createApp({ characters, kobold, supabase, webOrigin }: AppDepend
         const portrait = characters.get(request.params.id)?.portraitPath;
         if (!portrait) throw new HttpError(404, 'This character has no portrait.');
         response.sendFile(portrait);
+    });
+
+    app.get('/settings', (_request, response) => {
+        response.json({ defaults: defaultSettings, limits: settingLimits });
     });
 
     app.use('/chats', chatRoutes(characters, kobold));

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { limits, modelSettings } from '../config.ts';
+import { contextTokens, limits } from '../config.ts';
 import { describeError, HttpError } from '../errors.ts';
 import { sessionOf } from '../middleware/auth.ts';
 import type { Character } from '../services/characters.ts';
@@ -93,11 +93,11 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
                         character,
                         userName,
                         history: job.history,
-                        maxPromptTokens: modelSettings.contextTokens - modelSettings.replyTokens,
+                        maxPromptTokens: contextTokens - chat.settings.reply_tokens,
                         countTokens: text => kobold.countTokens(text),
                     });
                     signal.throwIfAborted();
-                    for await (const text of kobold.streamReply(prompt, userName, signal)) {
+                    for await (const text of kobold.streamReply(prompt, userName, signal, chat.settings)) {
                         reply += text;
                         send({ type: 'token', text });
                     }

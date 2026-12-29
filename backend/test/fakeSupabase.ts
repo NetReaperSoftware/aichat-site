@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -16,6 +16,12 @@ const users = {
 const TABLES = ['profiles', 'chats', 'messages', 'message_variants'];
 const FUNCTIONS = ['create_chat', 'append_message', 'add_variant'];
 const OPERATORS: Record<string, string> = { eq: '=', gte: '>=', lt: '<', neq: '<>' };
+
+/** Runs every migration in order, as the owner does in the SQL Editor. */
+export async function applyMigrations(db: PGlite): Promise<void> {
+    const dir = path.resolve(import.meta.dirname, '../../supabase/migrations');
+    for (const file of (await readdir(dir)).sort()) await db.exec(await readFile(path.join(dir, file), 'utf8'));
+}
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const name = (value: string) => {
@@ -42,7 +48,7 @@ export async function startFakeSupabase(port = 0) {
         create function auth.uid() returns uuid language sql stable as
             $$ select nullif(current_setting('app.user_id', true), '')::uuid $$;
         grant usage on schema auth, public to anon, authenticated;`);
-    await db.exec(await readFile(path.resolve(import.meta.dirname, '../../supabase/migrations/001_chats.sql'), 'utf8'));
+    await applyMigrations(db);
     for (const id of Object.values(users)) await db.query('insert into auth.users values ($1)', [id]);
 
     async function rest(request: IncomingMessage, url: URL, body: any): Promise<{ status: number; data: unknown }> {
@@ -74,7 +80,9 @@ export async function startFakeSupabase(port = 0) {
                 const [column, direction] = (url.searchParams.get('order') ?? '').split('.');
                 const order = column ? ` order by t.${name(column)} ${direction === 'desc' ? 'desc' : 'asc'}` : '';
                 const limit = url.searchParams.get('limit');
-                sql = `select t.*${versions} from public.${resource} t${where}${order}${limit ? ` limit ${Number(limit)}` : ''}`;
+                const wanted = (url.searchParams.get('select') ?? '*').replace(/,?message_variants\(.*\)/, '').split(',');
+                const columns = wanted.map(item => item === '*' ? 't.*' : `t.${name(item)}`).join(', ');
+                sql = `select ${columns}${versions} from public.${resource} t${where}${order}${limit ? ` limit ${Number(limit)}` : ''}`;
             } else if (request.method === 'PATCH') {
                 const values = Object.entries(body).map(([key, value]) => `${name(key)} = ${param(value)}`);
                 sql = `update public.${resource} t set ${values.join(', ')}${where} returning *`;

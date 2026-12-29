@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { checkAccess } from '../scripts/accessCheck.ts';
 import { createApp } from '../src/app.ts';
-import { limits, readSupabaseSettings } from '../src/config.ts';
+import { defaultSettings, limits, readSupabaseSettings, resolveSettings } from '../src/config.ts';
 import type { ReplyEvent } from '../src/routes/chats.ts';
 import { parseCard } from '../src/services/characters.ts';
 import { KoboldClient } from '../src/services/kobold.ts';
@@ -23,6 +23,7 @@ let supabase: Awaited<ReturnType<typeof startFakeSupabase>>;
 let kobold: Awaited<ReturnType<typeof startFakeKobold>>;
 let onStream: (response: ServerResponse) => void;
 let prompts: string[] = [];
+let lastRequest: Record<string, any> = {};
 let servers: Server[] = [];
 let url: string;
 
@@ -42,7 +43,7 @@ async function startApp(koboldUrl: string, supabaseUrl = supabase.settings.url):
 
 beforeAll(async () => {
     supabase = await startFakeSupabase();
-    kobold = await startFakeKobold((response, prompt) => { prompts.push(prompt); onStream(response); });
+    kobold = await startFakeKobold((response, body) => { prompts.push(body.prompt); lastRequest = body; onStream(response); });
 });
 beforeEach(async () => {
     // A new app for each test, so that rate limits start again.
@@ -106,6 +107,19 @@ test('regenerate adds a version, or writes a missing reply', async () => {
     await new ChatStore(supabase.settings, alice).appendMessage(id, 'user', 'And?');
     await (await call(`/chats/${id}/regenerate`, { body: {} })).text();
     expect(await savedTexts(id)).toEqual(['Hi User', 'Hey', 'Another', 'And?', 'Another']);
+});
+
+test('each chat uses its own settings, and the defaults for the rest', async () => {
+    const id = await newChat();
+    const reply = async () => { await (await call(`/chats/${id}/reply`, { body: { content: 'Hey' } })).text(); };
+    await reply();
+    expect(lastRequest).toMatchObject({ temperature: 1, max_length: 350, min_p: 0.05, rep_pen: 1.1 });
+    await createAnonClient(supabase.settings, alice).from('chats').update({ temperature: 0.7, reply_tokens: 120 }).eq('id', id);
+    await reply();
+    expect(lastRequest).toMatchObject({ temperature: 0.7, max_length: 120, min_p: 0.05, rep_pen: 1.1 });
+    // Also before the settings columns exist, or if a value is somehow out of range.
+    expect(resolveSettings({ temperature: 50, min_p: null })).toEqual(defaultSettings);
+    expect(await (await call('/settings')).json()).toMatchObject({ defaults: defaultSettings });
 });
 
 test('stop keeps what was written, and only one reply runs per user', async () => {

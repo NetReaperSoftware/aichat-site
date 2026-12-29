@@ -14,7 +14,7 @@ Needs Node 24 or newer, and KoboldCpp on `127.0.0.1:5001`.
 
 1. Run `npm install`.
 2. Create a Supabase project. Turn off public sign-ups, and add the accounts under Authentication > Users.
-3. Run `supabase/migrations/001_chats.sql` in the SQL Editor.
+3. Run the files in `supabase/migrations/` in the SQL Editor, in order.
 4. Copy `.env.example` to `.env` in both `backend/` and `web/`, and fill in the project URL and **publishable** key. Never use the secret or `service_role` key.
 5. Run `npm run check-access` and log in with two accounts. It confirms that neither can reach the other's chats.
 
@@ -37,4 +37,5 @@ In two terminals: `npm start --workspace backend` and `npm run dev --workspace w
 - Replies are sent as one JSON object per line: `saved`, `waiting`, `writing`, `token`, then `done` or `error`.
 - The model writes one reply at a time. Others wait in line, with one active reply per user.
 - Stopping, or leaving the chat, keeps what was written so far.
-- Limits are in `backend/src/config.ts`.
+- Each chat can have its own temperature, reply length, repetition penalty and Min P. Empty values follow the defaults.
+- Defaults and limits are in `backend/src/config.ts`.

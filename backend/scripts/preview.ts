@@ -17,7 +17,7 @@ const app = createApp({
 });
 app.listen(config.port, config.host, error => {
     if (error) throw error;
-    const web = spawn('npm run dev --workspace web', {
+    const web = spawn(`npm run dev --workspace web -- --port ${new URL(config.webOrigin).port}`, {
         cwd: path.resolve(import.meta.dirname, '../..'),
         shell: true,
         stdio: 'inherit',

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { modelSettings } from '../config.ts';
+import { contextTokens, defaultSettings, type ReplySettings } from '../config.ts';
 
 export class ModelOfflineError extends Error {}
 export class ModelError extends Error {}
@@ -56,18 +56,23 @@ export class KoboldClient {
     }
 
     /** Yields the reply piece by piece. Aborting also stops the model, not only the connection. */
-    async *streamReply(prompt: string, userName: string, signal: AbortSignal): AsyncGenerator<string> {
+    async *streamReply(
+        prompt: string,
+        userName: string,
+        signal: AbortSignal,
+        settings: ReplySettings = defaultSettings,
+    ): AsyncGenerator<string> {
         const genkey = `aichat-${randomUUID()}`;
         let finished = false;
         try {
             const response = await this.#post('/api/extra/generate/stream', {
                 prompt,
                 genkey,
-                max_context_length: modelSettings.contextTokens,
-                max_length: modelSettings.replyTokens,
-                temperature: modelSettings.temperature,
-                min_p: modelSettings.minP,
-                rep_pen: modelSettings.repetitionPenalty,
+                max_context_length: contextTokens,
+                max_length: settings.reply_tokens,
+                temperature: settings.temperature,
+                min_p: settings.min_p,
+                rep_pen: settings.repetition_penalty,
                 top_p: 1,
                 top_k: 0,
                 stop_sequence: ['</s>', '[INST]', `\n${userName}:`],

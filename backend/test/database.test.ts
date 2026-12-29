@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, expect, test } from 'vitest';
+import { settingLimits } from '../src/config.ts';
+import { applyMigrations } from './fakeSupabase.ts';
 
 // Runs the real migration in an in-memory Postgres, with small stand-ins for what Supabase provides.
 const ALICE = '00000000-0000-0000-0000-00000000000a';
@@ -27,7 +27,7 @@ beforeAll(async () => {
         alter default privileges in schema public grant all on tables to anon, authenticated;
         alter default privileges in schema public grant execute on functions to anon, authenticated;
         insert into auth.users values ('${ALICE}');`);
-    await db.exec(await readFile(path.resolve(import.meta.dirname, '../../supabase/migrations/001_chats.sql'), 'utf8'));
+    await applyMigrations(db);
     await db.query('insert into auth.users values ($1)', [BOB]);
     const created = await as(ALICE, 'select public.create_chat(\'june-hale\', \'June\', array[\'Hi\', \'Hello\']) as id');
     chatId = created.rows[0]!.id;
@@ -71,4 +71,16 @@ test('nobody can hand over a chat, and visitors get nothing', async () => {
         await expect(as(null, `select * from ${table}`)).rejects.toThrow('permission denied');
     }
     await expect(as(null, 'select create_chat(\'a\', \'b\', array[\'c\'])')).rejects.toThrow('permission denied');
+});
+
+test('chat settings accept the limits, nothing beyond them, and only from the owner', async () => {
+    for (const [column, { min, max }] of Object.entries(settingLimits)) {
+        for (const value of [min, max, null]) {
+            expect((await as(ALICE, `update chats set ${column} = $1 where id = $2`, [value, chatId])).affectedRows).toBe(1);
+        }
+        for (const value of [min - 1, max + 1]) {
+            await expect(as(ALICE, `update chats set ${column} = $1`, [value])).rejects.toThrow('check constraint');
+        }
+        expect((await as(BOB, `update chats set ${column} = $1`, [max])).affectedRows).toBe(0);
+    }
 });

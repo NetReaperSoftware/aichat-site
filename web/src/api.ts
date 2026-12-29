@@ -58,6 +58,17 @@ export function getCharacters(): Promise<Character[]> {
     return characters;
 }
 
+export type SettingName = 'temperature' | 'reply_tokens' | 'min_p' | 'repetition_penalty';
+
+export interface SettingOptions {
+    defaults: Record<SettingName, number>;
+    limits: Record<SettingName, { min: number; max: number; step: number }>;
+}
+
+export async function getSettingOptions(): Promise<SettingOptions> {
+    return await (await request('/settings')).json() as SettingOptions;
+}
+
 const portraits = new Map<string, Promise<string>>();
 
 /** Portraits need a login, which a plain image address cannot send. */

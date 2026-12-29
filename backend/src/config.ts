@@ -12,13 +12,41 @@ export const config = {
     charactersDir: process.env.CHARACTERS_DIR ?? path.resolve(siteRoot, '../characters'),
 };
 
-export const modelSettings = {
-    contextTokens: 16384,
-    replyTokens: 350,
+export const contextTokens = 16384;
+
+/** What a user may change for each chat. The names match the columns of the chats table. */
+export interface ReplySettings {
+    temperature: number;
+    reply_tokens: number;
+    min_p: number;
+    repetition_penalty: number;
+}
+
+export const defaultSettings: ReplySettings = {
     temperature: 1,
-    minP: 0.05,
-    repetitionPenalty: 1.1,
+    reply_tokens: 350,
+    min_p: 0.05,
+    repetition_penalty: 1.1,
 };
+
+/** The same limits are checked by the database, in 002_chat_settings.sql. */
+export const settingLimits: Record<keyof ReplySettings, { min: number; max: number; step: number }> = {
+    temperature: { min: 0.1, max: 2, step: 0.05 },
+    reply_tokens: { min: 50, max: 800, step: 10 },
+    min_p: { min: 0, max: 0.3, step: 0.01 },
+    repetition_penalty: { min: 1, max: 1.3, step: 0.01 },
+};
+
+/** Fills in the default for every setting that is empty, missing or outside its limits. */
+export function resolveSettings(saved: Record<string, unknown>): ReplySettings {
+    const settings = { ...defaultSettings };
+    for (const name of Object.keys(settings) as (keyof ReplySettings)[]) {
+        const value = saved[name];
+        const { min, max } = settingLimits[name];
+        if (typeof value === 'number' && value >= min && value <= max) settings[name] = value;
+    }
+    return settings;
+}
 
 export const limits = {
     messageLength: 4000,

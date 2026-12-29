@@ -3,6 +3,7 @@ import { getCharacters, MESSAGE_LIMIT, stopReply, streamReply, type Character } 
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { MessageItem, MessageText } from '../components/MessageItem.tsx';
 import { Portrait } from '../components/Portrait.tsx';
+import { SettingsDialog } from '../components/SettingsDialog.tsx';
 import { Sidebar } from '../components/Sidebar.tsx';
 import {
     deleteMessagesFrom, editVersion, getChat, listChats, listMessages, PAGE_SIZE, selectVersion, type Chat, type Message,
@@ -30,6 +31,7 @@ export function ChatScreen({ chatId }: { chatId: string }) {
     const [draft, setDraft] = useState('');
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState<Message | null>(null);
+    const [settingsOpen, setSettingsOpen] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const connection = useRef<AbortController | null>(null);
@@ -178,6 +180,7 @@ export function ChatScreen({ chatId }: { chatId: string }) {
                         <h1 className="ellipsis">{character?.name ?? chat?.title ?? ''}</h1>
                         <p className="muted">AI character. Everything it says is made up.</p>
                     </div>
+                    {chat && <button className="open-settings" onClick={() => setSettingsOpen(true)}>Settings</button>}
                 </header>
 
                 <div className="scroller" ref={scroller} tabIndex={0} role="region" aria-label="Messages">
@@ -222,6 +225,7 @@ export function ChatScreen({ chatId }: { chatId: string }) {
                 </footer>
             </main>
 
+            {settingsOpen && <SettingsDialog chatId={chatId} onClose={() => setSettingsOpen(false)} />}
             {deleting && (
                 <ConfirmDialog title="Delete from here?" text="This message and everything after it will be deleted for good."
                     action="Delete" onClose={() => setDeleting(null)}

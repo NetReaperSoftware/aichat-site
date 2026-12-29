@@ -1,3 +1,4 @@
+import type { SettingName } from './api.ts';
 import { supabase } from './supabaseClient.ts';
 
 // The user's own chats, straight from Supabase. Row-level security limits every query to them.
@@ -53,6 +54,26 @@ export async function getChat(id: string): Promise<Chat | null> {
     // A malformed id in the address is simply a chat that does not exist.
     if (result.error?.code === '22P02') return null;
     return check<Chat | null>(result);
+}
+
+/** A setting that is null follows the site's default. */
+export type ChatSettings = Record<SettingName, number | null>;
+
+export async function getChatSettings(id: string): Promise<ChatSettings> {
+    return settingsResult(await supabase.from('chats')
+        .select('temperature, reply_tokens, min_p, repetition_penalty').eq('id', id).single());
+}
+
+export async function saveChatSettings(id: string, settings: ChatSettings): Promise<void> {
+    settingsResult(await supabase.from('chats').update(settings).eq('id', id).select('id').single());
+}
+
+function settingsResult<T>(result: Result<T> & { error: { code?: string } | null }): NonNullable<T> {
+    // The columns do not exist yet: undefined column, or not known to the Supabase interface.
+    if (['42703', 'PGRST204'].includes(result.error?.code ?? '')) {
+        throw new Error('Chat settings need a database update. Run supabase/migrations/002_chat_settings.sql in the Supabase SQL Editor.');
+    }
+    return check(result);
 }
 
 export async function renameChat(id: string, title: string): Promise<void> {

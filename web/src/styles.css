@@ -129,6 +129,16 @@ dialog { width: min(26rem, 100% - 2rem); padding: 1.25rem; border: 1px solid var
 dialog::backdrop { background: rgb(0 0 0 / .6); }
 dialog p { margin: .5rem 0 1.25rem; }
 
+.open-settings { flex: none; margin-left: auto; }
+dialog.settings { width: min(32rem, 100% - 2rem); }
+.setting { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; margin-bottom: 1.1rem; }
+.setting label { font-weight: 600; }
+.setting output { font-variant-numeric: tabular-nums; }
+.setting input, .setting p { grid-column: 1 / -1; margin: 0; }
+.setting input { padding: 0; accent-color: var(--accent); }
+.settings .actions { margin-top: 1rem; }
+.reset { margin-right: auto; }
+
 @media (max-width: 760px) {
     .chat-layout { grid-template-columns: minmax(0, 1fr); }
     .menu { display: block; flex: none; }
