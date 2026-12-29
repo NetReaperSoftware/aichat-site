@@ -3,13 +3,13 @@ import type { Character } from './api.ts';
 // The suggested tags for character cards. Other tags work too, they just have no picture.
 const KNOWN_TAGS: Record<string, string> = {
     // Who they are
-    'Female': '👩', 'Male': '👨', 'Non-binary': '🌈', 'Non-human': '🦄', 'Multiple': '👥', 'OC': '✏️', 'Fictional': '📚', 'Mature': '🍷',
+    'Female': '👩', 'Male': '👨', 'Non-binary': '🌈', 'Non-human': '🦄', 'Multiple': '👥', 'Original': '✏️', 'Fictional': '📚', 'Mature': '🍷',
     // What they are
     'Animals': '🐾', 'Cat': '🐱', 'Demon': '😈', 'Elf': '🧝', 'Furry': '🦊', 'Goddess': '👸', 'Monster': '👹', 'Monster Girl': '🐍',
-    'Robot': '🤖', 'Scalie': '🦎', 'Vampire': '🧛', 'Werewolf': '🐺',
+    'Robot': '🤖', 'Cute': '😺', 'School': '🏫', 'Scalie': '🦎', 'Vampire': '🧛', 'Werewolf': '🐺',
     // What they do
     'Business': '💼', 'Detective': '🕵️', 'Hero': '🦸', 'Idol': '🎤', 'Maid': '🧹', 'Military': '🎖️', 'Royalty': '👑', 'Villain': '🦹',
-    'VTuber': '💻', 'Warrior': '👊', 'Wrestler': '🤼',
+    'VTuber': '💻', 'Warrior': '👊', 'Wrestler': '🤼','Dance': '🩰', 'Slow Burn': '🕯️',
     // What they are like
     'Depressed': '😔', 'Dominant': '⛓️', 'Goth': '🦇', 'Muscular': '💪', 'Nerd': '🤓', 'Nonchalant': '😐', 'Shy': '🙈', 'Submissive': '🙇', 'Tsundere': '🌸',
     // What the story is like
@@ -20,6 +20,8 @@ const KNOWN_TAGS: Record<string, string> = {
 };
 
 const byLowerCase = new Map(Object.keys(KNOWN_TAGS).map(name => [name.toLowerCase(), name]));
+// Short for "original character", and common on cards from elsewhere.
+byLowerCase.set('oc', 'Original');
 
 /** One spelling for each tag, so "romance" and "Romance" are the same. */
 export function tagName(tag: string): string {
@@ -48,6 +50,6 @@ const simplify = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').
 /** Every word must appear in the name, tagline or tags, and every chosen tag must be present. */
 export function matchesSearch(character: Character, search: string, chosen: string[]): boolean {
     const tags = tagsOf(character);
-    const text = simplify([character.name, character.tagline, ...tags].join('\n'));
+    const text = simplify([character.name, character.tagline, ...tags, ...character.tags].join('\n'));
     return simplify(search).split(/\s+/).every(word => text.includes(word)) && chosen.every(name => tags.includes(name));
 }

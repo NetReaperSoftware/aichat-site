@@ -42,5 +42,6 @@ test('search looks at names, taglines and tags, and combines them', () => {
     expect(find('baker night')).toEqual(['Zoë Hale']);
     expect(find('baker', ['Comedy', 'Robot'])).toEqual(['Max']);
     expect(find('(.*')).toEqual([]);
+    expect(tagsInUse([person('A', '', ['OC', 'original'])])).toEqual(['Original']);
     expect(tagsInUse([zoe, max])).toEqual(['Comedy', 'Female', 'Robot']);
 });
