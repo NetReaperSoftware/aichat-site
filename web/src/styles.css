@@ -85,6 +85,9 @@ dialog.profile { width: min(30rem, 100% - 2rem); }
 .filter { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 .filter button { padding: .35rem .9rem; border-radius: 2rem; }
 .filter button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.tag-filter { margin: .75rem 0; }
+.tag-filter button { padding: .2rem .7rem; font-size: .85rem; }
+.tag-filter button.more { border-color: transparent; background: none; color: var(--accent); }
 .badge { margin-left: .5rem; padding: .1rem .4rem; border: 1px solid var(--danger); border-radius: .4rem; color: var(--danger); font-size: .75rem; }
 .tags { color: var(--muted); font-size: .85rem; }
 .tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--line); }

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createChat, getCharacters, type Character } from '../api.ts';
 import { useAuth } from '../AuthContext.tsx';
+import { CharacterSearch } from '../components/CharacterSearch.tsx';
 import { ChatList } from '../components/ChatList.tsx';
 import { Portrait } from '../components/Portrait.tsx';
 import { ProfileDialog } from '../components/ProfileDialog.tsx';
 import { matchesRating, RatingFilter, useRating } from '../components/RatingFilter.tsx';
 import { getProfile, listChats, type Chat, type Profile } from '../data.ts';
 import { charactersLink, chatsLink, openChat } from '../navigation.ts';
+import { matchesSearch, tagLabel, tagsInUse, tagsOf } from '../tags.ts';
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong.';
 
@@ -17,6 +19,8 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
     const [profile, setProfile] = useState<Profile | null>(null);
     const [profileOpen, setProfileOpen] = useState(false);
     const [rating, setRating] = useRating();
+    const [search, setSearch] = useState('');
+    const [chosenTags, setChosenTags] = useState<string[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [opening, setOpening] = useState(false);
 
@@ -42,7 +46,10 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
         }
     }
 
-    const visible = characters?.filter(character => matchesRating(character, rating));
+    const rated = characters?.filter(character => matchesRating(character, rating)) ?? [];
+    const visible = rated.filter(character => matchesSearch(character, search, chosenTags));
+    const searching = search.trim() !== '' || chosenTags.length > 0;
+    const ratingName = { all: '', sfw: 'SFW ', nsfw: 'NSFW ' }[rating];
 
     return (
         <main className="home">
@@ -67,17 +74,23 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
                     <p className="muted">These are AI characters. What they say is made up.</p>
                     {characters?.length === 0 && <p>No characters were found on the chat server.</p>}
                     <RatingFilter rating={rating} onChange={setRating} />
-                    {characters && characters.length > 0 && visible?.length === 0 && (
-                        <p className="muted">There are no {rating === 'nsfw' ? 'NSFW' : 'SFW'} characters yet.</p>
+                    {characters && characters.length > 0 && (
+                        <CharacterSearch search={search} onSearch={setSearch} tags={tagsInUse(rated)} chosen={chosenTags} onChoose={setChosenTags} />
                     )}
+                    <p className="muted" role="status">
+                        {searching && visible.length > 0 && `${visible.length} ${ratingName}${visible.length === 1 ? 'character' : 'characters'} found`}
+                        {searching && visible.length === 0 && `No ${ratingName}characters match your search.`}
+                        {!searching && characters && characters.length > 0 && visible.length === 0 && `There are no ${ratingName}characters yet.`}
+                    </p>
+                    {searching && <button onClick={() => { setSearch(''); setChosenTags([]); }}>Clear search</button>}
                     <div className="cards">
-                        {visible?.map(character => (
+                        {visible.map(character => (
                             <button key={character.id} className="card" disabled={opening} onClick={() => void start(character)}>
                                 <Portrait character={character} className="large" />
                                 <span className="card-text">
                                     <strong>{character.name}{character.nsfw && <span className="badge">18+</span>}</strong>
                                     <span>{character.tagline}</span>
-                                    <span className="tags">{character.tags.join(' · ')}</span>
+                                    <span className="tags">{tagsOf(character).map(tagLabel).join(' · ')}</span>
                                 </span>
                             </button>
                         ))}

@@ -8,7 +8,7 @@ A website where signed-in users chat with AI characters. This version runs on on
 
 Character cards are private. The backend reads them from `../characters`, outside this repository (or from `CHARACTERS_DIR`).
 
-In a card, `data.extensions.aichat` holds the `tagline` and the `rating`: `"sfw"` or `"nsfw"`. A card without a rating, or with an `nsfw` tag, counts as 18+.
+In a card, `data.extensions.aichat` holds the `tagline` and the `rating`: `"sfw"` or `"nsfw"`. A card without a rating, or with an `nsfw` tag, counts as 18+. Suggested `tags` are listed in `web/src/tags.ts`; others work too.
 
 ## Set up
 
