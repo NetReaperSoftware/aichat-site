@@ -174,6 +174,7 @@ export function ChatScreen({ chatId }: { chatId: string }) {
             <button className="backdrop" aria-label="Close saved chats" onClick={() => setDrawerOpen(false)} />
             <main className="chat">
                 <header className="chat-header">
+                    <a className="home-link" href={charactersLink} aria-label="Home">←<span> Home</span></a>
                     <button className="menu" aria-label="Saved chats" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(open => !open)}>☰</button>
                     {character && <Portrait character={character} />}
                     <div className="chat-title">
