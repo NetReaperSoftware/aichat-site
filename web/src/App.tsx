@@ -1,14 +1,14 @@
 import { useAuth } from './AuthContext.tsx';
 import { HealthNotice } from './components/HealthNotice.tsx';
-import { useOpenChatId } from './navigation.ts';
-import { CharactersScreen } from './screens/CharactersScreen.tsx';
+import { usePage } from './navigation.ts';
 import { ChatScreen } from './screens/ChatScreen.tsx';
+import { HomeScreen } from './screens/HomeScreen.tsx';
 import { LoginScreen } from './screens/LoginScreen.tsx';
 import { isConfigured } from './supabaseClient.ts';
 
 export function App() {
     const { session, loading } = useAuth();
-    const chatId = useOpenChatId();
+    const page = usePage();
 
     if (!isConfigured) {
         return (
@@ -24,7 +24,9 @@ export function App() {
     return (
         <div className="app" key={session.user.id}>
             <HealthNotice />
-            {chatId ? <ChatScreen key={chatId} chatId={chatId} /> : <CharactersScreen userId={session.user.id} />}
+            {page.name === 'chat'
+                ? <ChatScreen key={page.id} chatId={page.id} />
+                : <HomeScreen view={page.name} userId={session.user.id} />}
         </div>
     );
 }

@@ -9,7 +9,7 @@ import {
     deleteMessagesFrom, editVersion, getChat, listChats, listMessages, PAGE_SIZE, selectVersion, type Chat, type Message,
 } from '../data.ts';
 import { mergeNewest } from '../messages.ts';
-import { homeLink } from '../navigation.ts';
+import { charactersLink } from '../navigation.ts';
 
 interface LiveReply {
     /** The user's message while it is being saved. */
@@ -155,7 +155,7 @@ export function ChatScreen({ chatId }: { chatId: string }) {
         return (
             <main className="centered">
                 <h1>Chat not found</h1>
-                <p>It may have been deleted. <a href={homeLink}>Go to your characters</a></p>
+                <p>It may have been deleted. <a href={charactersLink}>Go to your characters</a></p>
             </main>
         );
     }
