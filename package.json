@@ -1,0 +1,11 @@
+{
+  "name": "aichat-site",
+  "private": true,
+  "type": "module",
+  "workspaces": ["backend"],
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  }
+}

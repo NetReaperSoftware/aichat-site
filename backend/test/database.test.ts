@@ -1,0 +1,74 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { beforeAll, expect, test } from 'vitest';
+
+// Runs the real migration in an in-memory Postgres, with small stand-ins for what Supabase provides.
+const ALICE = '00000000-0000-0000-0000-00000000000a';
+const BOB = '00000000-0000-0000-0000-00000000000b';
+const db = new PGlite();
+let chatId: string;
+
+async function as(user: string | null, sql: string, params: unknown[] = []) {
+    return db.transaction(async tx => {
+        await tx.query('select set_config(\'app.user_id\', $1, true)', [user ?? '']);
+        await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
+        return tx.query<Record<string, any>>(sql, params);
+    });
+}
+
+beforeAll(async () => {
+    await db.exec(`
+        create role anon; create role authenticated;
+        create schema auth; create table auth.users (id uuid primary key);
+        create function auth.uid() returns uuid language sql stable as
+            $$ select nullif(current_setting('app.user_id', true), '')::uuid $$;
+        grant usage on schema auth, public to anon, authenticated;
+        alter default privileges in schema public grant all on tables to anon, authenticated;
+        alter default privileges in schema public grant execute on functions to anon, authenticated;
+        insert into auth.users values ('${ALICE}');`);
+    await db.exec(await readFile(path.resolve(import.meta.dirname, '../../supabase/migrations/001_chats.sql'), 'utf8'));
+    await db.query('insert into auth.users values ($1)', [BOB]);
+    const created = await as(ALICE, 'select public.create_chat(\'june-hale\', \'June\', array[\'Hi\', \'Hello\']) as id');
+    chatId = created.rows[0]!.id;
+});
+
+test('old and new accounts both get a profile', async () => {
+    for (const user of [ALICE, BOB]) {
+        expect((await as(user, 'select user_id, display_name from profiles')).rows).toEqual([{ user_id: user, display_name: 'User' }]);
+    }
+});
+
+test('messages, versions and deletion work for the owner', async () => {
+    await as(ALICE, 'select append_message($1, \'user\', \'Hey\')', [chatId]);
+    const reply = (await as(ALICE, 'select append_message($1, \'assistant\', \'Yes?\') as id', [chatId])).rows[0]!.id;
+    expect((await as(ALICE, 'select add_variant($1, \'What?\') as n', [reply])).rows[0]!.n).toBe(1);
+    const rows = await as(ALICE, `select m.position, m.role, v.content from messages m
+        join message_variants v on v.message_id = m.id and v.variant_index = m.selected_variant order by 1`);
+    expect(rows.rows.map(row => [row.position, row.role, row.content])).toEqual([[0, 'assistant', 'Hi'], [1, 'user', 'Hey'], [2, 'assistant', 'What?']]);
+    await as(ALICE, 'delete from messages where chat_id = $1 and position >= 1', [chatId]);
+    expect((await as(ALICE, 'select * from message_variants')).rows).toHaveLength(2);
+});
+
+test('another user can neither see nor change the chat', async () => {
+    for (const table of ['chats', 'messages', 'message_variants']) {
+        expect((await as(BOB, `select * from ${table}`)).rows).toEqual([]);
+    }
+    const message = (await as(ALICE, 'select id from messages')).rows[0]!.id;
+    expect((await as(BOB, 'update chats set title = \'x\'')).affectedRows).toBe(0);
+    expect((await as(BOB, 'update message_variants set content = \'x\'')).affectedRows).toBe(0);
+    expect((await as(BOB, 'delete from messages')).affectedRows).toBe(0);
+    expect((await as(BOB, 'delete from chats')).affectedRows).toBe(0);
+    await expect(as(BOB, 'select append_message($1, \'user\', \'x\')', [chatId])).rejects.toThrow('Chat not found');
+    await expect(as(BOB, 'select add_variant($1, \'x\')', [message])).rejects.toThrow('Message not found');
+    await expect(as(BOB, 'insert into messages (chat_id, position, role) values ($1, 9, \'user\')', [chatId])).rejects.toThrow('row-level security');
+    await expect(as(BOB, 'insert into message_variants (message_id, variant_index, content) values ($1, 9, \'x\')', [message])).rejects.toThrow('row-level security');
+});
+
+test('nobody can hand over a chat, and visitors get nothing', async () => {
+    await expect(as(ALICE, 'update chats set user_id = $1', [BOB])).rejects.toThrow('permission denied');
+    for (const table of ['profiles', 'chats', 'messages', 'message_variants']) {
+        await expect(as(null, `select * from ${table}`)).rejects.toThrow('permission denied');
+    }
+    await expect(as(null, 'select create_chat(\'a\', \'b\', array[\'c\'])')).rejects.toThrow('permission denied');
+});
