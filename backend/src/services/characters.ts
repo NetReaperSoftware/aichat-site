@@ -7,6 +7,8 @@ export interface Character {
     name: string;
     tagline: string;
     tags: string[];
+    /** True for characters meant for adults only. */
+    nsfw: boolean;
     description: string;
     personality: string;
     scenario: string;
@@ -23,6 +25,7 @@ export interface PublicCharacter {
     name: string;
     tagline: string;
     tags: string[];
+    nsfw: boolean;
     hasPortrait: boolean;
 }
 
@@ -32,6 +35,12 @@ function text(value: unknown): string {
 
 function textList(value: unknown): string[] {
     return Array.isArray(value) ? value.map(text).filter(Boolean) : [];
+}
+
+/** Only a card that is marked as safe counts as safe, so a missing mark cannot expose an adult character. */
+function isNsfw(data: Record<string, any>): boolean {
+    const tagged = textList(data.tags).some(tag => tag.toLowerCase() === 'nsfw');
+    return tagged || text(data.extensions?.aichat?.rating).toLowerCase() !== 'sfw';
 }
 
 export function parseCard(id: string, json: string): Character {
@@ -50,6 +59,7 @@ export function parseCard(id: string, json: string): Character {
         name,
         tagline: text(data.extensions?.aichat?.tagline),
         tags: textList(data.tags),
+        nsfw: isNsfw(data),
         description: text(data.description),
         personality: text(data.personality),
         scenario: text(data.scenario),
@@ -85,6 +95,7 @@ export function toPublicCharacter(character: Character): PublicCharacter {
         name: character.name,
         tagline: character.tagline,
         tags: character.tags,
+        nsfw: character.nsfw,
         hasPortrait: character.portraitPath !== null,
     };
 }

@@ -222,6 +222,16 @@ test('the access check passes with the migration, and notices open access', asyn
     expect(open.some(check => !check.passed)).toBe(true);
 });
 
+test('only characters marked as safe count as safe', () => {
+    const nsfw = (tags: string[], rating?: string) => parseCard('x', JSON.stringify({
+        spec: 'chara_card_v2', data: { name: 'X', first_mes: 'Hi', tags, extensions: { aichat: { rating } } },
+    })).nsfw;
+    expect(nsfw([], 'sfw')).toBe(false);
+    expect(nsfw([], 'nsfw')).toBe(true);
+    expect(nsfw([])).toBe(true);
+    expect(nsfw(['NSFW'], 'sfw')).toBe(true);
+});
+
 test('settings refuse placeholders and secret keys', () => {
     const secret = `x.${Buffer.from('{"role":"service_role"}').toString('base64url')}.x`;
     const read = (key: string, supabaseUrl = 'https://a.supabase.co') =>

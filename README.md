@@ -8,6 +8,8 @@ A website where signed-in users chat with AI characters. This version runs on on
 
 Character cards are private. The backend reads them from `../characters`, outside this repository (or from `CHARACTERS_DIR`).
 
+In a card, `data.extensions.aichat` holds the `tagline` and the `rating`: `"sfw"` or `"nsfw"`. A card without a rating, or with an `nsfw` tag, counts as 18+.
+
 ## Set up
 
 Needs Node 24 or newer, and KoboldCpp on `127.0.0.1:5001`.

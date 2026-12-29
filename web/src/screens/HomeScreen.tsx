@@ -4,6 +4,7 @@ import { useAuth } from '../AuthContext.tsx';
 import { ChatList } from '../components/ChatList.tsx';
 import { Portrait } from '../components/Portrait.tsx';
 import { ProfileDialog } from '../components/ProfileDialog.tsx';
+import { matchesRating, RatingFilter, useRating } from '../components/RatingFilter.tsx';
 import { getProfile, listChats, type Chat, type Profile } from '../data.ts';
 import { charactersLink, chatsLink, openChat } from '../navigation.ts';
 
@@ -15,6 +16,7 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
     const [chats, setChats] = useState<Chat[] | null>(null);
     const [profile, setProfile] = useState<Profile | null>(null);
     const [profileOpen, setProfileOpen] = useState(false);
+    const [rating, setRating] = useRating();
     const [error, setError] = useState<string | null>(null);
     const [opening, setOpening] = useState(false);
 
@@ -40,6 +42,8 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
         }
     }
 
+    const visible = characters?.filter(character => matchesRating(character, rating));
+
     return (
         <main className="home">
             <header className="home-header">
@@ -62,12 +66,16 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
                     <h2 id="page-title">Choose a character</h2>
                     <p className="muted">These are AI characters. What they say is made up.</p>
                     {characters?.length === 0 && <p>No characters were found on the chat server.</p>}
+                    <RatingFilter rating={rating} onChange={setRating} />
+                    {characters && characters.length > 0 && visible?.length === 0 && (
+                        <p className="muted">There are no {rating === 'nsfw' ? 'NSFW' : 'SFW'} characters yet.</p>
+                    )}
                     <div className="cards">
-                        {characters?.map(character => (
+                        {visible?.map(character => (
                             <button key={character.id} className="card" disabled={opening} onClick={() => void start(character)}>
                                 <Portrait character={character} className="large" />
                                 <span className="card-text">
-                                    <strong>{character.name}</strong>
+                                    <strong>{character.name}{character.nsfw && <span className="badge">18+</span>}</strong>
                                     <span>{character.tagline}</span>
                                     <span className="tags">{character.tags.join(' · ')}</span>
                                 </span>

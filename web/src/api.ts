@@ -9,6 +9,7 @@ export interface Character {
     name: string;
     tagline: string;
     tags: string[];
+    nsfw: boolean;
     hasPortrait: boolean;
 }
 

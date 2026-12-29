@@ -54,6 +54,6 @@ test('reports a message that can never fit', async () => {
 });
 
 test('the public character has no prompt text', () => {
-    expect(toPublicCharacter(character)).toEqual({ id: 'ada', name: 'Ada', tagline: 'A test', tags: [], hasPortrait: false });
+    expect(toPublicCharacter(character)).toEqual({ id: 'ada', name: 'Ada', tagline: 'A test', tags: [], nsfw: true, hasPortrait: false });
     expect(character.greetings).toEqual(['Hi {{user}}', 'Hello again']);
 });
