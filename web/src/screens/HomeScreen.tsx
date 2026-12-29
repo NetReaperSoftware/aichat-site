@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { createChat, getCharacters, type Character } from '../api.ts';
 import { useAuth } from '../AuthContext.tsx';
 import { ChatList } from '../components/ChatList.tsx';
 import { Portrait } from '../components/Portrait.tsx';
-import { getDisplayName, listChats, setDisplayName, type Chat } from '../data.ts';
+import { ProfileDialog } from '../components/ProfileDialog.tsx';
+import { getProfile, listChats, type Chat, type Profile } from '../data.ts';
 import { charactersLink, chatsLink, openChat } from '../navigation.ts';
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong.';
@@ -12,6 +13,8 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
     const { signOut } = useAuth();
     const [characters, setCharacters] = useState<Character[] | null>(null);
     const [chats, setChats] = useState<Chat[] | null>(null);
+    const [profile, setProfile] = useState<Profile | null>(null);
+    const [profileOpen, setProfileOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [opening, setOpening] = useState(false);
 
@@ -19,6 +22,7 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
         let current = true;
         const fail = (reason: unknown) => { if (current) setError(messageOf(reason)); };
         getCharacters().then(result => { if (current) setCharacters(result); }, fail);
+        getProfile().then(result => { if (current) setProfile(result); }, fail);
         listChats().then(result => { if (current) setChats(result); }, fail);
         return () => { current = false; };
     }, []);
@@ -40,7 +44,11 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
         <main className="home">
             <header className="home-header">
                 <h1>AiChat</h1>
-                <DisplayName userId={userId} onError={setError} />
+                {profile && (
+                    <button className="open-profile" onClick={() => setProfileOpen(true)}>
+                        Your profile: <span className="ellipsis">{profile.display_name}</span>
+                    </button>
+                )}
                 <button onClick={() => void signOut()}>Log out</button>
             </header>
             <nav className="tabs" aria-label="Main">
@@ -76,48 +84,9 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
                         onError={reason => setError(messageOf(reason))} />}
                 </section>
             )}
+            {profile && profileOpen && (
+                <ProfileDialog userId={userId} profile={profile} onSaved={setProfile} onClose={() => setProfileOpen(false)} />
+            )}
         </main>
-    );
-}
-
-function DisplayName({ userId, onError }: { userId: string; onError: (message: string | null) => void }) {
-    const [name, setName] = useState<string | null>(null);
-    const [editing, setEditing] = useState(false);
-
-    useEffect(() => {
-        let current = true;
-        getDisplayName().then(result => { if (current) setName(result); }, () => {});
-        return () => { current = false; };
-    }, []);
-
-    async function save(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const next = String(new FormData(event.currentTarget).get('name')).trim();
-        if (!next) return;
-        try {
-            await setDisplayName(userId, next);
-            setName(next);
-            setEditing(false);
-            onError(null);
-        } catch (reason) {
-            onError(messageOf(reason));
-        }
-    }
-
-    if (name === null) return <span className="display-name" />;
-    if (!editing) {
-        return (
-            <span className="display-name">
-                <span className="muted">Characters call you</span>{' '}
-                <button className="link" onClick={() => setEditing(true)} aria-label={`Change your name, now ${name}`}>{name}</button>
-            </span>
-        );
-    }
-    return (
-        <form className="display-name" onSubmit={save}>
-            <input name="name" aria-label="Your name" defaultValue={name} maxLength={40} required autoFocus />
-            <button className="primary">Save</button>
-            <button type="button" onClick={() => setEditing(false)}>Cancel</button>
-        </form>
     );
 }

@@ -79,7 +79,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
             const chat = await store.loadChat(chatId);
             const character = characters.get(chat.characterId);
             if (!character) throw new HttpError(410, 'This character is no longer available.');
-            const userName = await store.displayName();
+            const { name: userName, appearance: userAppearance } = await store.profile();
             // Checked before anything is saved, so a message is not left without a reply.
             if (!await kobold.isOnline()) throw new HttpError(503, 'The AI model is not running. Start it, then try again.');
             const job = await prepare(chat, store, send);
@@ -92,6 +92,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
                     const prompt = await buildPrompt({
                         character,
                         userName,
+                        userAppearance,
                         history: job.history,
                         maxPromptTokens: contextTokens - chat.settings.reply_tokens,
                         countTokens: text => kobold.countTokens(text),
@@ -128,7 +129,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
         const id: unknown = request.body?.characterId;
         const character = typeof id === 'string' ? characters.get(id) : undefined;
         if (!character) throw new HttpError(404, 'This character does not exist.');
-        const userName = await store.displayName();
+        const { name: userName } = await store.profile();
         const greetings = character.greetings.map(text => fillMacros(text, character.name, userName));
         response.status(201).json({ id: await store.createChat(character.id, character.name.slice(0, 100), greetings) });
     });

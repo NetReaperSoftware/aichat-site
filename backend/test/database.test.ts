@@ -84,3 +84,10 @@ test('chat settings accept the limits, nothing beyond them, and only from the ow
         expect((await as(BOB, `update chats set ${column} = $1`, [max])).affectedRows).toBe(0);
     }
 });
+
+test('the description is short, and only its owner can change it', async () => {
+    const set = (user: string, length: number) => as(user, 'update profiles set appearance = $1 where user_id = $2', ['x'.repeat(length), ALICE]);
+    expect((await set(ALICE, 300)).affectedRows).toBe(1);
+    await expect(set(ALICE, 301)).rejects.toThrow('check constraint');
+    expect((await set(BOB, 5)).affectedRows).toBe(0);
+});

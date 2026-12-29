@@ -8,6 +8,8 @@ export interface ChatTurn {
 export interface PromptOptions {
     character: Character;
     userName: string;
+    /** The user's short description of themselves, or empty. */
+    userAppearance?: string;
     history: ChatTurn[];
     /** Largest prompt allowed, in tokens, with room for the reply already taken off. */
     maxPromptTokens: number;
@@ -33,7 +35,7 @@ export function fillMacros(text: string, characterName: string, userName: string
         macro.toLowerCase() === 'char' ? characterName : userName);
 }
 
-export function buildSystemPrompt(character: Character, userName: string): string {
+export function buildSystemPrompt(character: Character, userName: string, userAppearance = ''): string {
     const instructions = character.systemPrompt
         ? character.systemPrompt.replace(/\{\{original\}\}/gi, () => BASE_INSTRUCTION)
         : BASE_INSTRUCTION;
@@ -43,6 +45,7 @@ export function buildSystemPrompt(character: Character, userName: string): strin
         character.description,
         character.personality && `{{char}}'s personality: ${character.personality}`,
         character.scenario && `Scenario: ${character.scenario}`,
+        userAppearance && `{{user}}'s appearance, as {{user}} describes it: ${userAppearance}`,
         examples && `Examples of how {{char}} talks. They are not part of this chat:\n${examples}`,
         character.postHistoryInstructions,
     ].filter(Boolean).join('\n\n');
@@ -73,11 +76,11 @@ export function formatPrompt(systemPrompt: string, history: ChatTurn[]): string 
 
 /** Builds the prompt, leaving out the oldest messages when the chat no longer fits. */
 export async function buildPrompt(options: PromptOptions): Promise<string> {
-    const { character, userName, history, maxPromptTokens, countTokens } = options;
+    const { character, userName, userAppearance, history, maxPromptTokens, countTokens } = options;
     if (history.at(-1)?.role !== 'user') {
         throw new Error('The last message must come from the user');
     }
-    const systemPrompt = buildSystemPrompt(character, userName);
+    const systemPrompt = buildSystemPrompt(character, userName, userAppearance);
     const promptFrom = (start: number) => formatPrompt(systemPrompt, history.slice(start));
     const fits = async (start: number) => await countTokens(promptFrom(start)) <= maxPromptTokens;
 

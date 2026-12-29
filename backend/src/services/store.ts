@@ -17,6 +17,11 @@ export interface StoredChat {
     messages: StoredMessage[];
 }
 
+export interface UserProfile {
+    name: string;
+    appearance: string;
+}
+
 export interface SupabaseSettings {
     url: string;
     key: string;
@@ -75,10 +80,11 @@ export class ChatStore {
         this.#client = createAnonClient(settings, token);
     }
 
-    async displayName(): Promise<string> {
-        const result = await this.#client.from('profiles').select('display_name').maybeSingle();
-        if (!result.error && result.data === null) return 'User';
-        return unwrap<{ display_name: string }>(result).display_name;
+    async profile(): Promise<UserProfile> {
+        const result = await this.#client.from('profiles').select('*').maybeSingle();
+        if (!result.error && result.data === null) return { name: 'User', appearance: '' };
+        const row = unwrap<{ display_name: string; appearance?: string }>(result);
+        return { name: row.display_name, appearance: row.appearance ?? '' };
     }
 
     async createChat(characterId: string, title: string, greetings: string[]): Promise<string> {

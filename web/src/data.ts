@@ -59,19 +59,22 @@ export async function getChat(id: string): Promise<Chat | null> {
 /** A setting that is null follows the site's default. */
 export type ChatSettings = Record<SettingName, number | null>;
 
+const SETTINGS_MIGRATION = '002_chat_settings.sql';
+
 export async function getChatSettings(id: string): Promise<ChatSettings> {
-    return settingsResult(await supabase.from('chats')
-        .select('temperature, reply_tokens, min_p, repetition_penalty').eq('id', id).single());
+    return checkColumns(await supabase.from('chats')
+        .select('temperature, reply_tokens, min_p, repetition_penalty').eq('id', id).single(), SETTINGS_MIGRATION);
 }
 
 export async function saveChatSettings(id: string, settings: ChatSettings): Promise<void> {
-    settingsResult(await supabase.from('chats').update(settings).eq('id', id).select('id').single());
+    checkColumns(await supabase.from('chats').update(settings).eq('id', id).select('id').single(), SETTINGS_MIGRATION);
 }
 
-function settingsResult<T>(result: Result<T> & { error: { code?: string } | null }): NonNullable<T> {
-    // The columns do not exist yet: undefined column, or not known to the Supabase interface.
+/** Explains which file to run when the database does not have the needed columns yet. */
+function checkColumns<T>(result: Result<T> & { error: { code?: string } | null }, migration: string): NonNullable<T> {
+    // Undefined column, or a column not known to the Supabase interface.
     if (['42703', 'PGRST204'].includes(result.error?.code ?? '')) {
-        throw new Error('Chat settings need a database update. Run supabase/migrations/002_chat_settings.sql in the Supabase SQL Editor.');
+        throw new Error(`This needs a database update. Run supabase/migrations/${migration} in the Supabase SQL Editor.`);
     }
     return check(result);
 }
@@ -107,11 +110,20 @@ export async function deleteMessagesFrom(chatId: string, position: number): Prom
     check(await supabase.from('messages').delete().eq('chat_id', chatId).gte('position', position).select('id'));
 }
 
-export async function getDisplayName(): Promise<string> {
-    const profile = check<{ display_name: string } | null>(await supabase.from('profiles').select('display_name').maybeSingle());
-    return profile?.display_name ?? 'User';
+export interface Profile {
+    display_name: string;
+    appearance: string;
 }
 
-export async function setDisplayName(userId: string, name: string): Promise<void> {
-    checkChanged(await supabase.from('profiles').update({ display_name: name }).eq('user_id', userId).select('user_id'));
+export const NAME_LIMIT = 40;
+export const APPEARANCE_LIMIT = 300;
+
+export async function getProfile(): Promise<Profile> {
+    const row = check<Partial<Profile> | null>(await supabase.from('profiles').select('*').maybeSingle());
+    return { display_name: row?.display_name ?? 'User', appearance: row?.appearance ?? '' };
+}
+
+export async function saveProfile(userId: string, profile: Profile): Promise<void> {
+    checkColumns(await supabase.from('profiles').update(profile).eq('user_id', userId).select('user_id').single(),
+        '003_profile_appearance.sql');
 }
