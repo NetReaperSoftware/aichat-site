@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.ts",
+    "live": "node --env-file-if-exists=.env src/index.ts --live",
     "dev": "node --watch --env-file-if-exists=.env src/index.ts",
     "check-access": "node --env-file-if-exists=.env scripts/check-access.ts",
     "preview": "node scripts/preview.ts",

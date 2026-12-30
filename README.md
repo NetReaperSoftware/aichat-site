@@ -1,6 +1,6 @@
 # AiChat site
 
-A website where signed-in users chat with AI characters. This version runs on one PC only.
+A website where signed-in users chat with AI characters. It runs on one PC, and can be shared from there through Tailscale.
 
 - `web/`: React front end. Reads and changes the user's own chats directly in Supabase.
 - `backend/`: Express server. Checks the login, builds prompts, and streams replies from KoboldCpp.
@@ -26,13 +26,22 @@ In two terminals: `npm start --workspace backend` and `npm run dev --workspace w
 
 `npm run preview` shows the site without Supabase. Its accounts and chats are kept in memory only.
 
+## Go live
+
+`npm run live` builds the site and serves everything on one address, http://127.0.0.1:3100. It refuses to start while public sign-ups are on in Supabase. [Tailscale](https://tailscale.com) then gives that address HTTPS and a name:
+
+- `tailscale serve 3100`: only for devices in your own Tailscale network.
+- `tailscale funnel 3100`: for everyone on the internet. Only accounts that you added in Supabase can log in.
+
+Both stop when you close them. Never share port 5001 (the model) or 5173 (the development server).
+
 ## Check
 
 | Command | What it does |
 | --- | --- |
 | `npm run typecheck` | Checks the types in both parts |
 | `npm test` | Runs the tests, with stand-ins for Supabase and the model |
-| `npm run build` | Builds the front end into `web/dist` |
+| `npm run build` | Builds the front end into `web/dist`, for `npm run live` |
 
 ## How replies work
 

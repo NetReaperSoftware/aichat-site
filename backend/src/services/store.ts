@@ -65,6 +65,13 @@ export function createAnonClient({ url, key }: SupabaseSettings, token?: string)
     });
 }
 
+/** True when nobody can create their own account. The publishable key alone would be enough to do so. */
+export async function areSignUpsOff({ url, key }: SupabaseSettings): Promise<boolean> {
+    const response = await fetchWithTimeout(`${url.replace(/\/+$/, '')}/auth/v1/settings`, { headers: { apikey: key } });
+    if (!response.ok) throw new StoreError(`Supabase answered with status ${response.status}`);
+    return (await response.json() as { disable_signup?: unknown }).disable_signup === true;
+}
+
 /** Asks Supabase who a token belongs to. Returns null when the token is not valid. */
 export function createTokenChecker(settings: SupabaseSettings): (token: string) => Promise<string | null> {
     const client = createAnonClient(settings);

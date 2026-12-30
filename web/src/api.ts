@@ -2,7 +2,8 @@ import { readJsonLines } from './stream.ts';
 import { supabase } from './supabaseClient.ts';
 
 // The parts that need the character prompts or the model go through the backend.
-const backendUrl: string = (import.meta.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
+// The built site is served by the backend itself, so there both have the same address.
+const backendUrl: string = import.meta.env.PROD ? '' : (import.meta.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
 
 export interface Character {
     id: string;

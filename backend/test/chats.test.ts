@@ -1,5 +1,8 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { checkAccess } from '../scripts/accessCheck.ts';
 import { createApp } from '../src/app.ts';
@@ -34,12 +37,12 @@ let url: string;
 
 const finish = (...tokens: string[]) => (response: ServerResponse) => { response.end(tokens.map(tokenEvent).join('')); };
 
-async function startApp(koboldUrl: string, supabaseUrl = supabase.settings.url): Promise<string> {
+async function startApp(koboldUrl: string, supabaseUrl = supabase.settings.url, website: { webOrigin?: string; webDir?: string } = { webOrigin: ORIGIN }): Promise<string> {
     const app = createApp({
         characters: new Map(cards.map(item => [item.id, item])),
         kobold: new KoboldClient(koboldUrl),
         supabase: { ...supabase.settings, url: supabaseUrl },
-        webOrigin: ORIGIN,
+        ...website,
     });
     const server = await new Promise<Server>(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
     servers.push(server);
@@ -86,6 +89,34 @@ test('everything except the health check needs a valid login', async () => {
     expect(JSON.parse(characters)[0].name).toBe('Sam');
     expect(characters).not.toContain('SCENE');
     expect(characters).not.toContain('SECRET');
+});
+
+test('the live version serves the site and keeps the rest behind the login', async () => {
+    const webDir = await mkdtemp(path.join(tmpdir(), 'aichat-web-'));
+    try {
+        await writeFile(path.join(webDir, 'index.html'), 'THE SITE');
+        await writeFile(path.join(webDir, '.env'), 'HIDDEN');
+        const base = await startApp(kobold.url, undefined, { webDir });
+        const page = await call('/', { token: '', base });
+        expect(await page.text()).toBe('THE SITE');
+        expect(page.headers.get('content-security-policy')).toContain(`connect-src 'self' ${supabase.settings.url}`);
+        expect(page.headers.get('access-control-allow-origin')).toBeNull();
+        for (const hidden of ['/.env', '/characters', '/..%2f..%2fpackage.json']) {
+            expect(await (await call(hidden, { token: '', base })).text()).toContain('log in');
+        }
+        expect((await call('/characters', { base })).status).toBe(200);
+    } finally {
+        await rm(webDir, { recursive: true });
+    }
+});
+
+test('visitors without a login are limited by address', async () => {
+    const visit = (address: string) => fetch(`${url}/characters`, { headers: { 'X-Forwarded-For': address } });
+    for (let i = 0; i < limits.visitorRequestsPerMinute; i++) expect((await visit('203.0.113.1')).status).toBe(401);
+    expect((await visit('203.0.113.1')).status).toBe(429);
+    // A made-up address in front of the real one does not help.
+    expect((await visit('198.51.100.9, 203.0.113.1')).status).toBe(429);
+    expect((await visit('203.0.113.2')).status).toBe(401);
 });
 
 test('a chat starts with the greetings, and replies are streamed and saved', async () => {

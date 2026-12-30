@@ -20,7 +20,7 @@ export function describeError(error: unknown): { status: number; message: string
     if (error instanceof NotFoundError) return { status: 404, message: 'This chat or message no longer exists.' };
     if (error instanceof UserBusyError) return { status: 409, message: 'A reply is already being written.' };
     if (error instanceof PromptTooLongError) return { status: 413, message: 'This message is too long for the model.' };
-    if (error instanceof ModelOfflineError) return { status: 503, message: 'The AI model is not running. Start it, then try again.' };
+    if (error instanceof ModelOfflineError) return { status: 503, message: 'The AI model is not running right now. Try again later.' };
     if (error instanceof ModelError) return { status: 502, message: 'The AI model had a problem. Try again.' };
     if (error instanceof StoreOfflineError) return { status: 503, message: 'The chat database cannot be reached. Try again soon.' };
     const status = (error as { status?: unknown } | null)?.status;

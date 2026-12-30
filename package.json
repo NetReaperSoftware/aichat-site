@@ -6,6 +6,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "preview": "npm run preview --workspace backend",
+    "live": "npm run build && npm run live --workspace backend",
     "check-access": "npm run check-access --workspace backend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspace web",

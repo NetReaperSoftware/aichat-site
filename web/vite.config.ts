@@ -5,7 +5,7 @@ const local = { host: '127.0.0.1', port: 5173, strictPort: true };
 
 export default defineConfig({
     plugins: [react()],
-    // Relative paths, so the site also works in a subfolder on GitHub Pages.
+    // Relative paths, so the site also works in a subfolder.
     base: './',
     server: local,
     preview: local,

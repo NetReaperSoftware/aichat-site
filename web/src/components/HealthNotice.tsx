@@ -19,11 +19,13 @@ export function HealthNotice() {
     }, []);
 
     if (health === 'ok') return null;
+    // Visitors of the live site cannot start anything themselves.
+    const local = import.meta.env.DEV;
     return (
         <p className="notice" role="status">
             {health === 'model-off'
-                ? 'The AI model is off, so characters cannot reply yet. Start it with start-model.bat.'
-                : 'The chat server is off. Start it with start-site.bat.'}
+                ? `The AI model is off, so characters cannot reply yet. ${local ? 'Start it with start-model.bat.' : 'Your chats are safe. Try again later.'}`
+                : `The chat server cannot be reached. ${local ? 'Start it with start-site.bat.' : 'Check your connection, or try again later.'}`}
         </p>
     );
 }

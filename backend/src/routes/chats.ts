@@ -120,7 +120,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
             if (!canShareChat(members)) throw new HttpError(400, 'These characters cannot be in the same chat.');
             const { name: userName, appearance: userAppearance } = await store.profile();
             // Checked before anything is saved, so a message is not left without a reply.
-            if (members.length > 0 && !await kobold.isOnline()) throw new HttpError(503, 'The AI model is not running. Start it, then try again.');
+            if (members.length > 0 && !await kobold.isOnline()) throw new HttpError(503, 'The AI model is not running right now. Try again later.');
             const job = await prepare({ chat, members, store, send });
 
             if (job) {

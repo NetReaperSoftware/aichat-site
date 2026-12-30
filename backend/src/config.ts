@@ -3,9 +3,14 @@ import type { SupabaseSettings } from './services/store.ts';
 
 const siteRoot = path.resolve(import.meta.dirname, '../..');
 
+/** Live: the backend also serves the built site. It has its own port, apart from the local version. */
+const live = process.argv.includes('--live');
+
 export const config = {
+    live,
+    webDir: path.resolve(siteRoot, 'web/dist'),
     host: '127.0.0.1',
-    port: Number(process.env.PORT ?? 3001),
+    port: Number(process.env.PORT ?? (live ? 3100 : 3001)),
     webOrigin: process.env.WEB_ORIGIN ?? 'http://127.0.0.1:5173',
     koboldUrl: process.env.KOBOLD_URL ?? 'http://127.0.0.1:5001',
     // Outside the repository on purpose: the cards contain the private prompts.
@@ -52,6 +57,8 @@ export const limits = {
     messageLength: 4000,
     repliesPerMinute: 15,
     requestsPerMinute: 120,
+    /** For each address, also without a login. Higher, because people in one home share an address. */
+    visitorRequestsPerMinute: 300,
 };
 
 /** Reads the Supabase settings, and refuses a missing or secret key with a clear message. */

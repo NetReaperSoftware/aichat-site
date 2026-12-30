@@ -8,6 +8,15 @@ export interface Session {
     store: ChatStore;
 }
 
+/** Limits each address, so that visitors without a login cannot keep the server busy. */
+export function limitVisitors(requestsPerMinute: number): RequestHandler {
+    const limiter = new RateLimiter(requestsPerMinute, 60_000);
+    return (request, _response, next) => {
+        if (!limiter.take(request.ip ?? '')) throw new HttpError(429, 'Too many requests. Wait a minute, then try again.');
+        next();
+    };
+}
+
 /** Lets only signed-in users through, and gives the routes a store that acts as that user. */
 export function requireUser(supabase: SupabaseSettings, requestsPerMinute: number): RequestHandler {
     const checkToken = createTokenChecker(supabase);
