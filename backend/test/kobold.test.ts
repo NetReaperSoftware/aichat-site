@@ -28,7 +28,7 @@ test('reads a stream whose events and characters are split', async () => {
         }
         response.end();
     });
-    const pieces = await Array.fromAsync(client.streamReply('p', 'Sam', never));
+    const pieces = await Array.fromAsync(client.streamReply('p', ['Sam'], never));
     expect(pieces.join('')).toBe('Café ☕');
     expect(paths).not.toContain('/api/extra/abort');
 });
@@ -38,7 +38,7 @@ test('stopping also stops the model', async () => {
     const controller = new AbortController();
     const received: string[] = [];
     await expect((async () => {
-        for await (const token of client.streamReply('p', 'Sam', controller.signal)) {
+        for await (const token of client.streamReply('p', ['Sam'], controller.signal)) {
             received.push(token);
             controller.abort();
         }
@@ -49,7 +49,7 @@ test('stopping also stops the model', async () => {
 
 test('tells an offline model from a failing one', async () => {
     const { client } = await fakeKobold(response => { response.statusCode = 503; response.end(); });
-    await expect(client.streamReply('p', 'Sam', never).next()).rejects.toThrow(ModelError);
+    await expect(client.streamReply('p', ['Sam'], never).next()).rejects.toThrow(ModelError);
     const offline = new KoboldClient('http://127.0.0.1:1');
     await expect(offline.countTokens('x')).rejects.toThrow(ModelOfflineError);
     expect(await offline.isOnline()).toBe(false);

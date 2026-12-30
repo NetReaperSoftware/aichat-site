@@ -9,7 +9,11 @@ export interface Character {
     tags: string[];
     /** True for characters meant for adults only. */
     nsfw: boolean;
+    /** True when the card says the character is an adult. Always true for nsfw characters. */
+    adult: boolean;
     description: string;
+    /** Optional shorter description for chats with two characters. */
+    groupDescription: string;
     personality: string;
     scenario: string;
     exampleDialogue: string;
@@ -26,6 +30,7 @@ export interface PublicCharacter {
     tagline: string;
     tags: string[];
     nsfw: boolean;
+    adult: boolean;
     hasPortrait: boolean;
 }
 
@@ -60,7 +65,9 @@ export function parseCard(id: string, json: string): Character {
         tagline: text(data.extensions?.aichat?.tagline),
         tags: textList(data.tags),
         nsfw: isNsfw(data),
+        adult: isNsfw(data) || data.extensions?.aichat?.adult === true,
         description: text(data.description),
+        groupDescription: text(data.extensions?.aichat?.group_description),
         personality: text(data.personality),
         scenario: text(data.scenario),
         exampleDialogue: text(data.mes_example),
@@ -72,6 +79,11 @@ export function parseCard(id: string, json: string): Character {
 }
 
 /** Loads every card in the folder. A broken card is reported and skipped, so it cannot take the site down. */
+/** An 18+ character may only share a chat with characters whose card says they are adults. */
+export function canShareChat(characters: Character[]): boolean {
+    return !characters.some(character => character.nsfw) || characters.every(character => character.adult);
+}
+
 export async function loadCharacters(dir: string): Promise<Map<string, Character>> {
     const characters = new Map<string, Character>();
     const files = (await readdir(dir)).filter(file => file.endsWith('.json')).sort();
@@ -96,6 +108,7 @@ export function toPublicCharacter(character: Character): PublicCharacter {
         tagline: character.tagline,
         tags: character.tags,
         nsfw: character.nsfw,
+        adult: character.adult,
         hasPortrait: character.portraitPath !== null,
     };
 }

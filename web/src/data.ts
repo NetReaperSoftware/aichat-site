@@ -4,7 +4,7 @@ import { supabase } from './supabaseClient.ts';
 // The user's own chats, straight from Supabase. Row-level security limits every query to them.
 export interface Chat {
     id: string;
-    character_id: string;
+    character_ids: string[];
     title: string;
     updated_at: string;
 }
@@ -19,6 +19,7 @@ export interface Message {
     id: string;
     position: number;
     role: 'user' | 'assistant';
+    character_id: string | null;
     selected_variant: number;
     message_variants: Version[];
 }
@@ -45,12 +46,12 @@ function checkChanged(result: Result<unknown[] | null>): void {
 }
 
 export async function listChats(): Promise<Chat[]> {
-    return check(await supabase.from('chats').select('id, character_id, title, updated_at')
+    return check(await supabase.from('chats').select('id, character_ids, title, updated_at')
         .order('updated_at', { ascending: false }).limit(200));
 }
 
 export async function getChat(id: string): Promise<Chat | null> {
-    const result = await supabase.from('chats').select('id, character_id, title, updated_at').eq('id', id).maybeSingle();
+    const result = await supabase.from('chats').select('id, character_ids, title, updated_at').eq('id', id).maybeSingle();
     // A malformed id in the address is simply a chat that does not exist.
     if (result.error?.code === '22P02') return null;
     return check<Chat | null>(result);
@@ -90,7 +91,7 @@ export async function deleteChat(id: string): Promise<void> {
 /** The newest page of messages, or the page before a given position. Oldest first. */
 export async function listMessages(chatId: string, before?: number): Promise<Message[]> {
     let query = supabase.from('messages')
-        .select('id, position, role, selected_variant, message_variants(id, variant_index, content)')
+        .select('id, position, role, character_id, selected_variant, message_variants(id, variant_index, content)')
         .eq('chat_id', chatId);
     if (before !== undefined) query = query.lt('position', before);
     const messages = check(await query.order('position', { ascending: false }).limit(PAGE_SIZE)) as Message[];

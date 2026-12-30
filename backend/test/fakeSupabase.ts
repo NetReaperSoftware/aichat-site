@@ -14,13 +14,13 @@ const users = {
 } as const;
 
 const TABLES = ['profiles', 'chats', 'messages', 'message_variants'];
-const FUNCTIONS = ['create_chat', 'append_message', 'add_variant'];
+const FUNCTIONS = ['create_chat', 'append_message', 'add_variant', 'add_character'];
 const OPERATORS: Record<string, string> = { eq: '=', gte: '>=', lt: '<', neq: '<>' };
 
-/** Runs every migration in order, as the owner does in the SQL Editor. */
-export async function applyMigrations(db: PGlite): Promise<void> {
+/** Runs every migration in order, as the owner does in the SQL Editor. Optionally only some of them. */
+export async function applyMigrations(db: PGlite, from = 0, to = Infinity): Promise<void> {
     const dir = path.resolve(import.meta.dirname, '../../supabase/migrations');
-    for (const file of (await readdir(dir)).sort()) await db.exec(await readFile(path.join(dir, file), 'utf8'));
+    for (const file of (await readdir(dir)).sort().slice(from, to)) await db.exec(await readFile(path.join(dir, file), 'utf8'));
 }
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');

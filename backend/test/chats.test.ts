@@ -14,10 +14,15 @@ import { fakeToken, startFakeSupabase } from './fakeSupabase.ts';
 const ORIGIN = 'http://127.0.0.1:5173';
 const alice = fakeToken('alice@example.com');
 const bob = fakeToken('bob@example.com');
-const character = parseCard('sam', JSON.stringify({
-    spec: 'chara_card_v2',
-    data: { name: 'Sam', first_mes: 'Hi {{user}}', alternate_greetings: ['Hello'], description: 'SECRET PROMPT' },
+const card = (id: string, name: string, data: object, aichat: object = { rating: 'sfw' }) => parseCard(id, JSON.stringify({
+    spec: 'chara_card_v2', data: { name, first_mes: 'Hi {{user}}', extensions: { aichat }, ...data },
 }));
+const cards = [
+    card('sam', 'Sam', { alternate_greetings: ['Hello'], description: 'SECRET PROMPT', scenario: 'SAM SCENE' }),
+    card('ana', 'Ana Reyes', { description: 'ANA DETAILS', scenario: 'ANA SCENE', post_history_instructions: '{{char}} is brief.' }),
+    card('grown', 'Gina', {}, { rating: 'nsfw' }),
+    card('adult', 'Alan', {}, { rating: 'sfw', adult: true }),
+];
 
 let supabase: Awaited<ReturnType<typeof startFakeSupabase>>;
 let kobold: Awaited<ReturnType<typeof startFakeKobold>>;
@@ -31,7 +36,7 @@ const finish = (...tokens: string[]) => (response: ServerResponse) => { response
 
 async function startApp(koboldUrl: string, supabaseUrl = supabase.settings.url): Promise<string> {
     const app = createApp({
-        characters: new Map([['sam', character]]),
+        characters: new Map(cards.map(item => [item.id, item])),
         kobold: new KoboldClient(koboldUrl),
         supabase: { ...supabase.settings, url: supabaseUrl },
         webOrigin: ORIGIN,
@@ -57,10 +62,10 @@ afterAll(async () => {
     await supabase.close();
 });
 
-const call = (path: string, { token = alice, body, base = url, signal }: {
-    token?: string; body?: unknown; base?: string; signal?: AbortSignal;
+const call = (path: string, { token = alice, body, base = url, signal, method }: {
+    token?: string; body?: unknown; method?: string; base?: string; signal?: AbortSignal;
 } = {}) => fetch(base + path, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: { ...(token && { Authorization: `Bearer ${token}` }), 'Content-Type': 'application/json' },
     ...(body !== undefined && { body: JSON.stringify(body) }),
     ...(signal && { signal }),
@@ -79,6 +84,7 @@ test('everything except the health check needs a valid login', async () => {
     }
     const characters = await (await call('/characters')).text();
     expect(JSON.parse(characters)[0].name).toBe('Sam');
+    expect(characters).not.toContain('SCENE');
     expect(characters).not.toContain('SECRET');
 });
 
@@ -87,16 +93,18 @@ test('a chat starts with the greetings, and replies are streamed and saved', asy
     const response = await call(`/chats/${id}/reply`, { body: { content: ' Hey ' } });
     expect(await eventsOf(response)).toEqual([
         { type: 'saved', messageId: expect.any(String) },
+        { type: 'speaker', characterId: 'sam' },
         { type: 'writing' },
         { type: 'token', text: 'Hello' },
         { type: 'token', text: ' there' },
         { type: 'done', stopped: false },
     ]);
+    expect(prompts[0]).toContain('SAM SCENE');
     expect(prompts[0]).toMatch(/Hi User<\/s>\[INST\]Hey\[\/INST\]$/);
     expect(await savedTexts(id)).toEqual(['Hi User', 'Hey', 'Hello there']);
 });
 
-test('regenerate adds a version, or writes a missing reply', async () => {
+test('regenerate adds a version, and continue writes a missing reply', async () => {
     const id = await newChat();
     expect((await call(`/chats/${id}/regenerate`, { body: {} })).status).toBe(400);
     await (await call(`/chats/${id}/reply`, { body: { content: 'Hey' } })).text();
@@ -104,8 +112,8 @@ test('regenerate adds a version, or writes a missing reply', async () => {
     await (await call(`/chats/${id}/regenerate`, { body: {} })).text();
     expect(prompts[1]).toBe(prompts[0]);
     expect(await savedTexts(id)).toEqual(['Hi User', 'Hey', 'Another']);
-    await new ChatStore(supabase.settings, alice).appendMessage(id, 'user', 'And?');
-    await (await call(`/chats/${id}/regenerate`, { body: {} })).text();
+    await new ChatStore(supabase.settings, alice).appendMessage(id, 'And?');
+    await (await call(`/chats/${id}/continue`, { body: {} })).text();
     expect(await savedTexts(id)).toEqual(['Hi User', 'Hey', 'Another', 'And?', 'Another']);
 });
 
@@ -188,7 +196,7 @@ test('a model that fails or stays silent gives an error the user can read', asyn
     expect((await eventsOf(await call(`/chats/${id}/reply`, { body: { content: 'Hey' } }))).at(-1))
         .toMatchObject({ type: 'error', message: expect.stringContaining('wrote nothing') });
     onStream = response => { response.statusCode = 500; response.end(); };
-    expect((await eventsOf(await call(`/chats/${id}/regenerate`, { body: {} }))).at(-1)).toMatchObject({ type: 'error' });
+    expect((await eventsOf(await call(`/chats/${id}/continue`, { body: {} }))).at(-1)).toMatchObject({ type: 'error' });
     expect(await savedTexts(id)).toEqual(['Hi User', 'Hey']);
 });
 
@@ -220,6 +228,7 @@ test('the access check passes with the migration, and notices open access', asyn
     // The "other" account is really the owner here, so access is open and the check must fail.
     const open = await checkAccess(account(alice), { ...account(alice), userId: account(bob).userId }, createAnonClient(supabase.settings));
     expect(open.some(check => !check.passed)).toBe(true);
+    await account(alice).client.from('profiles').update({ display_name: 'User' }).eq('user_id', account(alice).userId);
 });
 
 test('only characters marked as safe count as safe', () => {
@@ -240,4 +249,85 @@ test('settings refuse placeholders and secret keys', () => {
     expect(() => read('sb_secret_abc')).toThrow('secret key');
     expect(() => read(secret)).toThrow('secret key');
     expect(read('sb_publishable_abc').key).toBe('sb_publishable_abc');
+});
+
+const emptyChat = async () => (await (await call('/chats', { body: {} })).json() as { id: string }).id;
+const add = (id: string, characterId: string, opening = false) => call(`/chats/${id}/characters`, { body: { characterId, opening } });
+const load = (id: string) => new ChatStore(supabase.settings, alice).loadChat(id);
+const say = async (id: string, content: string) => await eventsOf(await call(`/chats/${id}/reply`, { body: { content } }));
+
+test('an empty chat keeps a scene, and the character who joins uses it instead of their own', async () => {
+    const id = await emptyChat();
+    expect((await call(`/chats/${id}/continue`, { body: {} })).status).toBe(400);
+    expect(await say(id, 'We are on a boat.')).toEqual([{ type: 'saved', messageId: expect.any(String) }, { type: 'done', stopped: false }]);
+    expect(prompts).toEqual([]);
+    expect((await add(id, 'sam', true)).status).toBe(200);
+    expect(await load(id)).toMatchObject({ title: 'Sam', characterIds: ['sam'], openedBy: null });
+    await (await call(`/chats/${id}/continue`, { body: {} })).text();
+    expect(prompts[0]).toContain('[INST]We are on a boat.[/INST]');
+    expect(prompts[0]).not.toContain('SAM SCENE');
+    expect(await savedTexts(id)).toEqual(['We are on a boat.', 'Hello there']);
+});
+
+test('a character can open an empty chat', async () => {
+    const id = await emptyChat();
+    await add(id, 'sam', true);
+    expect(await savedTexts(id)).toEqual(['Hi User']);
+    await say(id, 'Hey');
+    expect(prompts[0]).toContain('SAM SCENE');
+});
+
+test('a second character never brings an opening', async () => {
+    const id = await emptyChat();
+    await add(id, 'sam');
+    await add(id, 'ana', true);
+    expect(await savedTexts(id)).toEqual([]);
+});
+
+test('two characters take turns, answer to their name, and can be asked to speak', async () => {
+    const id = await newChat();
+    expect((await add(id, 'ana', true)).status).toBe(200);
+    expect(await load(id)).toMatchObject({ title: 'Sam & Ana Reyes', characterIds: ['sam', 'ana'] });
+    expect(await savedTexts(id)).toEqual(['Hi User']);
+    expect(await say(id, 'Hello both')).toContainEqual({ type: 'speaker', characterId: 'ana' });
+    expect(prompts[0]).toContain('SECRET PROMPT');
+    expect(prompts[0]).toContain('ANA DETAILS');
+    expect(prompts[0]).not.toContain('SCENE');
+    expect(prompts[0]).toMatch(/\[INST\]User: Hello both\n\n\(Write only Ana Reyes's next reply\..*Sam or User\.\nAna Reyes is brief\.\)\[\/INST\]Ana Reyes:$/);
+    expect(lastRequest.stop_sequence).toEqual(expect.arrayContaining(['\nUser:', '\nSam:', '\nAna Reyes:', '\nAna:']));
+    expect(await say(id, 'And you, ana?')).toContainEqual({ type: 'speaker', characterId: 'ana' });
+    expect(await say(id, 'Banana?')).toContainEqual({ type: 'speaker', characterId: 'sam' });
+    onStream = finish(' Ana Reyes: Fine.');
+    await (await call(`/chats/${id}/continue`, { body: { characterId: 'ana' } })).text();
+    expect(prompts[3]).toContain('[/INST]Sam: Hello there</s>[INST](Write only Ana');
+    expect((await load(id)).messages.at(-1)).toMatchObject({ content: 'Fine.', characterId: 'ana' });
+    await (await call(`/chats/${id}/regenerate`, { body: {} })).text();
+    expect(prompts[4]).toBe(prompts[3]);
+    expect((await call(`/chats/${id}/continue`, { body: { characterId: 'adult' } })).status).toBe(400);
+});
+
+test('a character who leaves keeps their messages', async () => {
+    const id = await newChat();
+    await add(id, 'ana');
+    expect((await call(`/chats/${id}/characters/sam`, { method: 'DELETE' })).status).toBe(200);
+    expect(await load(id)).toMatchObject({ title: 'Ana Reyes', characterIds: ['ana'] });
+    expect((await call(`/chats/${id}/characters/ana`, { method: 'DELETE', token: bob })).status).toBe(404);
+    expect(await say(id, 'Sam?')).toContainEqual({ type: 'speaker', characterId: 'ana' });
+    expect(prompts[0]).toContain('Sam: Hi User</s>');
+    expect(prompts[0]).not.toContain('SECRET PROMPT');
+});
+
+test('chats have limits on who can join', async () => {
+    const id = await newChat();
+    expect((await add(id, 'sam')).status).toBe(409);
+    expect((await add(id, 'nobody')).status).toBe(404);
+    expect((await add(id, 'grown')).status).toBe(400);
+    await add(id, 'ana');
+    expect((await add(id, 'adult')).status).toBe(409);
+    const adults = await emptyChat();
+    expect((await add(adults, 'adult')).status).toBe(200);
+    expect((await add(adults, 'grown')).status).toBe(200);
+    // Written directly to the database, around the backend.
+    await createAnonClient(supabase.settings, alice).from('chats').update({ character_ids: ['sam', 'grown'] }).eq('id', id);
+    expect((await call(`/chats/${id}/reply`, { body: { content: 'Hey' } })).status).toBe(400);
 });

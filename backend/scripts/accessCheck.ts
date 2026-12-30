@@ -21,7 +21,7 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
 
     async function createChat(owner: Account) {
         const chat = await owner.client.rpc('create_chat', {
-            p_character_id: 'access-check', p_title: 'Access check', p_greetings: ['Private text'],
+            p_title: 'Access check', p_character_id: 'access-check', p_greetings: ['Private text'],
         });
         if (chat.error) throw new Error(`Could not create a test chat: ${chat.error.message}`);
         const chatId = chat.data as string;
@@ -62,6 +62,7 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
                 await client.from('message_variants').update({ content: 'Changed' }).eq('message_id', messageId);
                 const added = await Promise.all([
                     client.rpc('append_message', { p_chat_id: chatId, p_role: 'user', p_content: 'Added' }),
+                    client.rpc('add_character', { p_chat_id: chatId, p_character_id: 'added', p_title: 'Changed', p_greetings: [] }),
                     client.rpc('add_variant', { p_message_id: messageId, p_content: 'Added' }),
                     client.from('messages').insert({ chat_id: chatId, position: 9, role: 'user' }),
                     client.from('message_variants').insert({ message_id: messageId, variant_index: 9, content: 'Added' }),
@@ -75,7 +76,7 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
             }
         }
         const visitorCreate = await visitor.rpc('create_chat', {
-            p_character_id: 'access-check', p_title: 'Access check', p_greetings: ['x'],
+            p_title: 'Access check', p_character_id: 'access-check', p_greetings: ['x'],
         });
         check('Signed out: cannot create a chat', visitorCreate.error !== null && visitorCreate.status > 0);
     } finally {

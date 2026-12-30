@@ -23,3 +23,12 @@ export function Portrait({ character, className = '' }: { character: Character; 
         ? <img className={`portrait ${className}`} src={url} alt="" />
         : <span className={`portrait ${className}`} style={{ '--hue': hueOf(character.id) }} aria-hidden="true">{character.name[0]}</span>;
 }
+
+/** One portrait, or two that overlap a little. */
+export function Portraits({ characters }: { characters: Character[] }) {
+    return (
+        <span className="portraits">
+            {characters.map(character => <Portrait key={character.id} character={character} />)}
+        </span>
+    );
+}

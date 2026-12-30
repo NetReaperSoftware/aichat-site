@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import type { Character } from '../api.ts';
 import { STORED_LIMIT, type Message } from '../data.ts';
 import { splitFormatting } from '../messages.ts';
+import { Portrait } from './Portrait.tsx';
 
 export function MessageText({ text }: { text: string }) {
     return (
@@ -14,9 +16,16 @@ export function MessageText({ text }: { text: string }) {
     );
 }
 
+/** Says who is talking, in chats with more than one character. */
+export function Speaker({ character }: { character: Character }) {
+    return <p className="speaker"><Portrait character={character} />{character.name}</p>;
+}
+
 interface Props {
     message: Message;
     author: string;
+    /** Shown above the message when given. */
+    speaker: Character | undefined;
     isLatest: boolean;
     /** True while a reply is being written or a change is being saved. */
     busy: boolean;
@@ -27,7 +36,7 @@ interface Props {
     onDelete: () => void;
 }
 
-export function MessageItem({ message, author, isLatest, busy, onRegenerate, onSelect, onEdit, onDelete }: Props) {
+export function MessageItem({ message, author, speaker, isLatest, busy, onRegenerate, onSelect, onEdit, onDelete }: Props) {
     const [draft, setDraft] = useState<string | null>(null);
     const versions = message.message_variants;
     const shown = versions.findIndex(version => version.variant_index === message.selected_variant);
@@ -46,6 +55,7 @@ export function MessageItem({ message, author, isLatest, busy, onRegenerate, onS
 
     return (
         <article className={`message ${message.role}`} aria-label={`Message from ${author}`}>
+            {speaker && <Speaker character={speaker} />}
             {draft === null ? <MessageText text={version.content} /> : (
                 <div className="edit">
                     <textarea aria-label="Edit message" value={draft} maxLength={STORED_LIMIT} autoFocus
@@ -68,7 +78,8 @@ export function MessageItem({ message, author, isLatest, busy, onRegenerate, onS
                     )}
                     {isLatest && onRegenerate && <button className="small" disabled={busy} onClick={onRegenerate}>Regenerate</button>}
                     <button className="small" disabled={busy} onClick={() => setDraft(version.content)}>Edit</button>
-                    {message.position > 0 && <button className="small" disabled={busy} onClick={onDelete}>Delete</button>}
+                    {/* Deleting a character's opening would only leave an empty chat behind. */}
+                    {(message.position > 0 || message.role === 'user') && <button className="small" disabled={busy} onClick={onDelete}>Delete</button>}
                 </div>
             )}
         </article>

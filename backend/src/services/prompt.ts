@@ -3,10 +3,14 @@ import type { Character } from './characters.ts';
 export interface ChatTurn {
     role: 'user' | 'assistant';
     content: string;
+    /** Who wrote it, for replies. */
+    characterId?: string | null;
 }
 
 export interface PromptOptions {
     character: Character;
+    /** False when the chat did not start with this character's opening, so another scene applies. */
+    useScenario?: boolean;
     userName: string;
     /** The user's short description of themselves, or empty. */
     userAppearance?: string;
@@ -35,7 +39,7 @@ export function fillMacros(text: string, characterName: string, userName: string
         macro.toLowerCase() === 'char' ? characterName : userName);
 }
 
-export function buildSystemPrompt(character: Character, userName: string, userAppearance = ''): string {
+export function buildSystemPrompt(character: Character, userName: string, userAppearance = '', useScenario = true): string {
     const instructions = character.systemPrompt
         ? character.systemPrompt.replace(/\{\{original\}\}/gi, () => BASE_INSTRUCTION)
         : BASE_INSTRUCTION;
@@ -44,7 +48,7 @@ export function buildSystemPrompt(character: Character, userName: string, userAp
         instructions,
         character.description,
         character.personality && `{{char}}'s personality: ${character.personality}`,
-        character.scenario && `Scenario: ${character.scenario}`,
+        useScenario && character.scenario && `Scenario: ${character.scenario}`,
         userAppearance && `{{user}}'s appearance, as {{user}} describes it: ${userAppearance}`,
         examples && `Examples of how {{char}} talks. They are not part of this chat:\n${examples}`,
         character.postHistoryInstructions,
@@ -74,20 +78,93 @@ export function formatPrompt(systemPrompt: string, history: ChatTurn[]): string 
     return `[SYSTEM_PROMPT]${systemPrompt}[/SYSTEM_PROMPT]${turns.join('')}`;
 }
 
-/** Builds the prompt, leaving out the oldest messages when the chat no longer fits. */
+export interface GroupPromptOptions {
+    /** The characters in the chat now, in the order they joined. */
+    members: Character[];
+    speaker: Character;
+    /** The name of anyone who wrote earlier, also of characters who have left. */
+    nameOf: (characterId: string | null | undefined) => string;
+    userName: string;
+    userAppearance?: string;
+    history: ChatTurn[];
+    maxPromptTokens: number;
+    countTokens: (text: string) => Promise<number>;
+}
+
+/** Everyone's details without their scenarios, which would contradict each other. */
+export function buildGroupSystemPrompt(members: Character[], userName: string, userAppearance = ''): string {
+    const names = members.map(member => member.name);
+    const profiles = members.map(member => fillMacros([
+        `About {{char}}:\n${member.groupDescription || member.description}`,
+        member.personality && `{{char}}'s personality: ${member.personality}`,
+        member.exampleDialogue && `Examples of how {{char}} talks. They are not part of this chat:\n${member.exampleDialogue.replace(/<START>/gi, '***').trim()}`,
+    ].filter(Boolean).join('\n\n'), member.name, userName));
+    return neutraliseTags([
+        `This is a fictional chat between ${[userName, ...names].join(' and ')}. Every reply is written for one character, who is named before it. The messages show where they are and what is happening.`,
+        ...profiles,
+        userAppearance && `${userName}'s appearance, as ${userName} describes it: ${userAppearance}`,
+    ].filter(Boolean).join('\n\n'));
+}
+
+/** Tells the model whose turn it is, with that character's own writing rules. */
+function speakerInstruction(speaker: Character, members: Character[], userName: string): string {
+    const others = [...members.filter(member => member !== speaker).map(member => member.name), userName];
+    return fillMacros([
+        `(Write only {{char}}'s next reply. Do not write words, actions or thoughts for ${others.join(' or ')}.`,
+        speaker.systemPrompt.replace(/\{\{original\}\}/gi, '').trim(),
+        speaker.postHistoryInstructions,
+    ].filter(Boolean).join('\n'), speaker.name, userName) + ')';
+}
+
+/** Every message carries its writer's name, and every reply is a turn of its own. */
+function formatGroupPrompt(systemPrompt: string, options: GroupPromptOptions, history: ChatTurn[]): string {
+    const { members, speaker, nameOf, userName } = options;
+    let prompt = `[SYSTEM_PROMPT]${systemPrompt}[/SYSTEM_PROMPT]`;
+    let waiting: string[] = [];
+    for (const { role, content, characterId } of history) {
+        if (role === 'user') {
+            waiting.push(neutraliseTags(`${userName}: ${content}`));
+            continue;
+        }
+        const name = neutraliseTags(nameOf(characterId));
+        prompt += `[INST]${waiting.join('\n\n') || `(${name} speaks next.)`}[/INST]${name}: ${neutraliseTags(content)}</s>`;
+        waiting = [];
+    }
+    waiting.push(neutraliseTags(speakerInstruction(speaker, members, userName)));
+    return `${prompt}[INST]${waiting.join('\n\n')}[/INST]${neutraliseTags(speaker.name)}:`;
+}
+
+/** Like buildPrompt, for chats in which more than one character speaks. */
+export async function buildGroupPrompt(options: GroupPromptOptions): Promise<string> {
+    const { members, userName, userAppearance, history, maxPromptTokens, countTokens } = options;
+    if (history.length === 0) throw new Error('A chat needs a message first');
+    const systemPrompt = buildGroupSystemPrompt(members, userName, userAppearance);
+    return fitPrompt(start => formatGroupPrompt(systemPrompt, options, history.slice(start)), history.length, maxPromptTokens, countTokens);
+}
+
+/** Builds the prompt for a chat with one character. */
 export async function buildPrompt(options: PromptOptions): Promise<string> {
-    const { character, userName, userAppearance, history, maxPromptTokens, countTokens } = options;
+    const { character, userName, userAppearance, useScenario, history, maxPromptTokens, countTokens } = options;
     if (history.at(-1)?.role !== 'user') {
         throw new Error('The last message must come from the user');
     }
-    const systemPrompt = buildSystemPrompt(character, userName, userAppearance);
-    const promptFrom = (start: number) => formatPrompt(systemPrompt, history.slice(start));
+    const systemPrompt = buildSystemPrompt(character, userName, userAppearance, useScenario);
+    return fitPrompt(start => formatPrompt(systemPrompt, history.slice(start)), history.length, maxPromptTokens, countTokens);
+}
+
+/** Leaves out the oldest messages when the chat no longer fits. The newest one always stays. */
+async function fitPrompt(
+    promptFrom: (start: number) => string,
+    length: number,
+    maxPromptTokens: number,
+    countTokens: (text: string) => Promise<number>,
+): Promise<string> {
     const fits = async (start: number) => await countTokens(promptFrom(start)) <= maxPromptTokens;
 
     if (await fits(0)) return promptFrom(0);
 
     let low = 1;
-    let high = history.length - 1;
+    let high = length - 1;
     if (low > high || !await fits(high)) {
         throw new PromptTooLongError('This message is too long for the model');
     }

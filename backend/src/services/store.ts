@@ -12,7 +12,10 @@ export interface StoredMessage extends ChatTurn {
 
 export interface StoredChat {
     id: string;
-    characterId: string;
+    title: string;
+    characterIds: string[];
+    /** Who wrote the very first message: a character, or null for the user or an empty chat. */
+    openedBy: string | null;
     settings: ReplySettings;
     messages: StoredMessage[];
 }
@@ -87,38 +90,60 @@ export class ChatStore {
         return { name: row.display_name, appearance: row.appearance ?? '' };
     }
 
-    async createChat(characterId: string, title: string, greetings: string[]): Promise<string> {
+    async createChat(title: string, characterId: string | null, greetings: string[]): Promise<string> {
         return unwrap<string>(await this.#client.rpc('create_chat', {
-            p_character_id: characterId, p_title: title, p_greetings: greetings,
+            p_title: title, p_character_id: characterId, p_greetings: greetings,
         }));
     }
 
+    async addCharacter(chatId: string, characterId: string, title: string, greetings: string[]): Promise<void> {
+        const result = await this.#client.rpc('add_character', {
+            p_chat_id: chatId, p_character_id: characterId, p_title: title, p_greetings: greetings,
+        });
+        // The function returns nothing, so only an error matters here.
+        unwrap({ ...result, data: true });
+    }
+
+    async setCharacters(chatId: string, characterIds: string[], title: string): Promise<void> {
+        unwrap(await this.#client.from('chats').update({ character_ids: characterIds, title }).eq('id', chatId).select('id').maybeSingle());
+    }
+
     async loadChat(id: string): Promise<StoredChat> {
-        const [chatResult, messagesResult] = await Promise.all([
+        const [chatResult, messagesResult, firstResult] = await Promise.all([
             this.#client.from('chats').select('*').eq('id', id).maybeSingle(),
             this.#client.from('messages')
-                .select('id, role, selected_variant, message_variants(variant_index, content)')
+                .select('id, role, character_id, selected_variant, message_variants(variant_index, content)')
                 .eq('chat_id', id)
                 .order('position', { ascending: false })
                 .limit(HISTORY_LIMIT),
+            this.#client.from('messages').select('character_id').eq('chat_id', id).eq('position', 0),
         ]);
-        const chat = unwrap<{ id: string; character_id: string } & Record<string, unknown>>(chatResult);
+        const chat = unwrap<{ id: string; title: string; character_ids: string[] } & Record<string, unknown>>(chatResult);
         const rows = unwrap<{
             id: string;
             role: ChatTurn['role'];
+            character_id: string | null;
             selected_variant: number;
             message_variants: { variant_index: number; content: string }[];
         }[]>(messagesResult);
         const messages = rows.reverse().flatMap(row => {
             const variant = row.message_variants.find(item => item.variant_index === row.selected_variant);
-            return variant ? [{ id: row.id, role: row.role, content: variant.content }] : [];
+            return variant ? [{ id: row.id, role: row.role, content: variant.content, characterId: row.character_id }] : [];
         });
-        return { id: chat.id, characterId: chat.character_id, settings: resolveSettings(chat), messages };
+        return {
+            id: chat.id,
+            title: chat.title,
+            characterIds: chat.character_ids,
+            openedBy: unwrap<{ character_id: string | null }[]>(firstResult)[0]?.character_id ?? null,
+            settings: resolveSettings(chat),
+            messages,
+        };
     }
 
-    async appendMessage(chatId: string, role: ChatTurn['role'], content: string): Promise<string> {
+    /** Without a character, the message is the user's. */
+    async appendMessage(chatId: string, content: string, characterId: string | null = null): Promise<string> {
         return unwrap<string>(await this.#client.rpc('append_message', {
-            p_chat_id: chatId, p_role: role, p_content: content,
+            p_chat_id: chatId, p_role: characterId ? 'assistant' : 'user', p_content: content, p_character_id: characterId,
         }));
     }
 

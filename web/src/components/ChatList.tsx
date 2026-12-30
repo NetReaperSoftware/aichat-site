@@ -3,7 +3,7 @@ import type { Character } from '../api.ts';
 import { deleteChat, renameChat, type Chat } from '../data.ts';
 import { chatLink } from '../navigation.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
-import { Portrait } from './Portrait.tsx';
+import { Portraits } from './Portrait.tsx';
 
 interface Props {
     chats: Chat[];
@@ -48,7 +48,7 @@ export function ChatList({ chats, openChatId, characters, onRenamed, onDeleted, 
         <>
             <ul className={`chat-list ${characters ? 'detailed' : ''}`}>
                 {chats.map(chat => {
-                    const character = characters?.find(item => item.id === chat.character_id);
+                    const members = chat.character_ids.flatMap(id => characters?.find(item => item.id === id) ?? []);
                     return (
                         <li key={chat.id} className={chat.id === openChatId ? 'open' : ''}>
                             {renaming === chat.id ? (
@@ -60,12 +60,12 @@ export function ChatList({ chats, openChatId, characters, onRenamed, onDeleted, 
                             ) : (
                                 <>
                                     <a href={chatLink(chat.id)} onClick={onNavigate} aria-current={chat.id === openChatId ? 'page' : undefined}>
-                                        {character && <Portrait character={character} />}
+                                        {members.length > 0 && <Portraits characters={members} />}
                                         <span className="chat-name">
                                             <span className="ellipsis">{chat.title}</span>
                                             {characters && (
                                                 <span className="muted ellipsis">
-                                                    {character?.name ?? 'Character not available'} · <time dateTime={chat.updated_at}>{day.format(new Date(chat.updated_at))}</time>
+                                                    {members.map(member => member.name).join(' & ') || 'No characters'} · <time dateTime={chat.updated_at}>{day.format(new Date(chat.updated_at))}</time>
                                                 </span>
                                             )}
                                         </span>

@@ -58,7 +58,8 @@ export class KoboldClient {
     /** Yields the reply piece by piece. Aborting also stops the model, not only the connection. */
     async *streamReply(
         prompt: string,
-        userName: string,
+        /** Everyone in the chat. The reply ends where the model starts to speak for one of them. */
+        names: string[],
         signal: AbortSignal,
         settings: ReplySettings = defaultSettings,
     ): AsyncGenerator<string> {
@@ -75,7 +76,7 @@ export class KoboldClient {
                 rep_pen: settings.repetition_penalty,
                 top_p: 1,
                 top_k: 0,
-                stop_sequence: ['</s>', '[INST]', `\n${userName}:`],
+                stop_sequence: ['</s>', '[INST]', ...names.map(name => `\n${name}:`)],
                 trim_stop: true,
             }, signal);
             if (!response.body) throw new ModelError('The AI model sent an empty answer');

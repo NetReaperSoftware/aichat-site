@@ -40,5 +40,7 @@ In two terminals: `npm start --workspace backend` and `npm run dev --workspace w
 - The model writes one reply at a time. Others wait in line, with one active reply per user.
 - Stopping, or leaving the chat, keeps what was written so far.
 - Characters know the user's name and short description, which are part of the profile and used in every chat.
+- A chat has no, one or two characters. With two, the prompt leaves out their scenarios, and each reply is written for one of them: whoever the message names, or else whoever did not speak last. A card can hold a shorter `data.extensions.aichat.group_description` for these chats.
+- An 18+ character only shares a chat with characters whose card says `"adult": true` or is 18+ too.
 - Each chat can have its own temperature, reply length, repetition penalty and Min P. Empty values follow the defaults.
 - Defaults and limits are in `backend/src/config.ts`.

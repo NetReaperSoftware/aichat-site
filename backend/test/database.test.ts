@@ -17,8 +17,7 @@ async function as(user: string | null, sql: string, params: unknown[] = []) {
     });
 }
 
-beforeAll(async () => {
-    await db.exec(`
+const SUPABASE_PARTS = `
         create role anon; create role authenticated;
         create schema auth; create table auth.users (id uuid primary key);
         create function auth.uid() returns uuid language sql stable as
@@ -26,10 +25,13 @@ beforeAll(async () => {
         grant usage on schema auth, public to anon, authenticated;
         alter default privileges in schema public grant all on tables to anon, authenticated;
         alter default privileges in schema public grant execute on functions to anon, authenticated;
-        insert into auth.users values ('${ALICE}');`);
+        insert into auth.users values ('${ALICE}');`;
+
+beforeAll(async () => {
+    await db.exec(SUPABASE_PARTS);
     await applyMigrations(db);
     await db.query('insert into auth.users values ($1)', [BOB]);
-    const created = await as(ALICE, 'select public.create_chat(\'june-hale\', \'June\', array[\'Hi\', \'Hello\']) as id');
+    const created = await as(ALICE, 'select public.create_chat(\'June\', \'june-hale\', array[\'Hi\', \'Hello\']) as id');
     chatId = created.rows[0]!.id;
 });
 
@@ -90,4 +92,31 @@ test('the description is short, and only its owner can change it', async () => {
     expect((await set(ALICE, 300)).affectedRows).toBe(1);
     await expect(set(ALICE, 301)).rejects.toThrow('check constraint');
     expect((await set(BOB, 5)).affectedRows).toBe(0);
+});
+
+test('a chat holds up to two different characters, and only the owner adds them', async () => {
+    const id = (await as(ALICE, 'select create_chat(\'New chat\') as id')).rows[0]!.id;
+    const add = (user: string, character: string, greetings: string[] = []) =>
+        as(user, 'select add_character($1, $2, \'T\', $3)', [id, character, greetings]);
+    await add(ALICE, 'a', ['One', 'Two']);
+    await expect(add(ALICE, 'a')).rejects.toThrow('chats_character_ids_check');
+    await expect(add(BOB, 'b')).rejects.toThrow('Chat not found');
+    await add(ALICE, 'b');
+    await expect(add(ALICE, 'c')).rejects.toThrow('chats_character_ids_check');
+    expect((await as(ALICE, 'select character_ids, title from chats where id = $1', [id])).rows).toEqual([{ character_ids: ['a', 'b'], title: 'T' }]);
+    expect((await as(ALICE, `select m.character_id, v.content from messages m join message_variants v on v.message_id = m.id
+        where m.chat_id = $1 order by v.variant_index`, [id])).rows).toEqual([{ character_id: 'a', content: 'One' }, { character_id: 'a', content: 'Two' }]);
+});
+
+test('chats made before two characters were possible keep their character', async () => {
+    const old = new PGlite();
+    await old.exec(SUPABASE_PARTS);
+    await applyMigrations(old, 0, 3);
+    await old.exec(`insert into chats (user_id, character_id, title) values ('${ALICE}', 'june-hale', 'Mine');
+        insert into messages (chat_id, position, role) select id, 0, 'assistant' from chats;
+        insert into messages (chat_id, position, role) select id, 1, 'user' from chats;`);
+    await applyMigrations(old, 3);
+    expect((await old.query('select title, character_ids from chats')).rows).toEqual([{ title: 'Mine', character_ids: ['june-hale'] }]);
+    expect((await old.query('select character_id from messages order by position')).rows).toEqual([{ character_id: 'june-hale' }, { character_id: null }]);
+    await old.close();
 });

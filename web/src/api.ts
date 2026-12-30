@@ -10,12 +10,15 @@ export interface Character {
     tagline: string;
     tags: string[];
     nsfw: boolean;
+    /** True when the character is marked as an adult. */
+    adult: boolean;
     hasPortrait: boolean;
 }
 
 /** Matches ReplyEvent in backend/src/routes/chats.ts. */
 export type ReplyEvent =
     | { type: 'saved'; messageId: string }
+    | { type: 'speaker'; characterId: string }
     | { type: 'waiting'; position: number }
     | { type: 'writing' }
     | { type: 'token'; text: string }
@@ -26,12 +29,12 @@ export type Health = 'ok' | 'model-off' | 'backend-off';
 
 export const MESSAGE_LIMIT = 4000;
 
-async function request(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+async function request(path: string, body?: unknown, signal?: AbortSignal, method = body === undefined ? 'GET' : 'POST'): Promise<Response> {
     const { data } = await supabase.auth.getSession();
     let response: Response;
     try {
         response = await fetch(backendUrl + path, {
-            method: body === undefined ? 'GET' : 'POST',
+            method,
             headers: {
                 Authorization: `Bearer ${data.session?.access_token ?? ''}`,
                 ...(body !== undefined && { 'Content-Type': 'application/json' }),
@@ -84,16 +87,30 @@ export function getPortrait(id: string): Promise<string> {
     return portrait;
 }
 
-export async function createChat(characterId: string): Promise<string> {
+/** Starts a chat with a character, or an empty one. */
+export async function createChat(characterId?: string): Promise<string> {
     const response = await request('/chats', { characterId });
     return (await response.json() as { id: string }).id;
 }
 
-/** Sends a message, or without one asks for a new version of the latest reply. */
-export async function* streamReply(chatId: string, content: string | null, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
-    const response = content === null
-        ? await request(`/chats/${chatId}/regenerate`, {}, signal)
-        : await request(`/chats/${chatId}/reply`, { content }, signal);
+/** With an opening, the character starts the chat with the first message from their card. */
+export async function addCharacter(chatId: string, characterId: string, opening: boolean): Promise<void> {
+    await request(`/chats/${chatId}/characters`, { characterId, opening });
+}
+
+export async function removeCharacter(chatId: string, characterId: string): Promise<void> {
+    await request(`/chats/${chatId}/characters/${encodeURIComponent(characterId)}`, undefined, undefined, 'DELETE');
+}
+
+export type ReplyRequest =
+    | { action: 'reply'; content: string }
+    /** Another message without a new one from the user, by the given character or whoever is next. */
+    | { action: 'continue'; characterId?: string }
+    /** Another version of the latest reply. */
+    | { action: 'regenerate' };
+
+export async function* streamReply(chatId: string, { action, ...body }: ReplyRequest, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
+    const response = await request(`/chats/${chatId}/${action}`, body, signal);
     if (response.body) yield* readJsonLines<ReplyEvent>(response.body);
 }
 
