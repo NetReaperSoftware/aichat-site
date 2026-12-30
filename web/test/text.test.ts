@@ -44,7 +44,7 @@ test('reloading keeps earlier messages and drops deleted ones', () => {
 });
 
 test('search looks at names, taglines and tags, and combines them', () => {
-    const person = (name: string, tagline: string, tags: string[]): Character => ({ id: name, name, tagline, tags, nsfw: false, adult: false, hasPortrait: false });
+    const person = (name: string, tagline: string, tags: string[]): Character => ({ id: name, name, tagline, tags, nsfw: false, adult: false, hasPortrait: false, own: false });
     const zoe = person('Zoë Hale', 'Night baker', ['female', 'Comedy', 'nsfw']);
     const max = person('Max', 'Robot baker', ['ROBOT', 'comedy', 'Comedy']);
     const find = (search: string, tags: string[] = []) => [zoe, max].filter(item => matchesSearch(item, search, tags)).map(item => item.name);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Character } from '../api.ts';
+import { editCharacterLink } from '../navigation.ts';
 import { matchesSearch, tagsInUse, tagsOf } from '../tags.ts';
 import { CharacterSearch } from './CharacterSearch.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -8,11 +9,13 @@ import { matchesRating, RatingFilter, useRating } from './RatingFilter.tsx';
 interface Props {
     characters: Character[];
     disabled: boolean;
+    /** Shows an Edit link with the characters that the user created. */
+    canEdit?: boolean;
     onPick: (character: Character) => void;
 }
 
 /** Character cards with the rating filter, search and tags. */
-export function Gallery({ characters, disabled, onPick }: Props) {
+export function Gallery({ characters, disabled, canEdit = false, onPick }: Props) {
     const [rating, setRating] = useRating();
     const [search, setSearch] = useState('');
     const [chosenTags, setChosenTags] = useState<string[]>([]);
@@ -34,14 +37,21 @@ export function Gallery({ characters, disabled, onPick }: Props) {
             {searching && <button type="button" onClick={() => { setSearch(''); setChosenTags([]); }}>Clear search</button>}
             <div className="cards">
                 {visible.map(character => (
-                    <button type="button" key={character.id} className="card" disabled={disabled} onClick={() => onPick(character)}>
-                        <Portrait character={character} className="large" />
-                        <span className="card-text">
-                            <strong>{character.name}{character.nsfw && <span className="badge">18+</span>}</strong>
-                            <span>{character.tagline}</span>
-                            <span className="tags">{tagsOf(character).join(' · ')}</span>
-                        </span>
-                    </button>
+                    <div key={character.id} className="card-slot">
+                        <button type="button" className="card" disabled={disabled} onClick={() => onPick(character)}>
+                            <Portrait character={character} className="large" />
+                            <span className="card-text">
+                                <strong>
+                                    {character.name}
+                                    {character.nsfw && <span className="badge">18+</span>}
+                                    {character.own && <span className="badge own">Yours</span>}
+                                </strong>
+                                <span>{character.tagline}</span>
+                                <span className="tags">{tagsOf(character).join(' · ')}</span>
+                            </span>
+                        </button>
+                        {canEdit && character.own && <a className="button edit-character" href={editCharacterLink(character.id)} aria-label={`Edit ${character.name}`}>Edit</a>}
+                    </div>
                 ))}
             </div>
         </>

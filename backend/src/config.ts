@@ -55,6 +55,8 @@ export function resolveSettings(saved: Record<string, unknown>): ReplySettings {
 
 export const limits = {
     messageLength: 4000,
+    /** How many characters a user can create. */
+    ownCharacters: 50,
     repliesPerMinute: 15,
     requestsPerMinute: 120,
     /** For each address, also without a login. Higher, because people in one home share an address. */

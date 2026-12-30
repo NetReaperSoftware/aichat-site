@@ -8,6 +8,7 @@ import { checkAccess } from '../scripts/accessCheck.ts';
 import { createApp } from '../src/app.ts';
 import { defaultSettings, limits, readSupabaseSettings, resolveSettings } from '../src/config.ts';
 import type { ReplyEvent } from '../src/routes/chats.ts';
+import { buildCard, parseForm } from '../src/services/characterForm.ts';
 import { parseCard } from '../src/services/characters.ts';
 import { KoboldClient } from '../src/services/kobold.ts';
 import { ChatStore, createAnonClient } from '../src/services/store.ts';
@@ -255,11 +256,87 @@ test('the access check passes with the migration, and notices open access', asyn
     };
     const checks = await checkAccess(account(alice), account(bob), createAnonClient(supabase.settings));
     expect(checks.filter(check => !check.passed)).toEqual([]);
-    expect(checks).toHaveLength(25);
+    expect(checks).toHaveLength(30);
     // The "other" account is really the owner here, so access is open and the check must fail.
     const open = await checkAccess(account(alice), { ...account(alice), userId: account(bob).userId }, createAnonClient(supabase.settings));
     expect(open.some(check => !check.passed)).toBe(true);
     await account(alice).client.from('profiles').update({ display_name: 'User' }).eq('user_id', account(alice).userId);
+});
+
+const FORM = {
+    name: 'Nora  Vale', tagline: 'Baker', age: 34, about: 'A baker.', personality: 'Warm.', contradiction: 'Says she hates mornings.',
+    likes: 'rye', scenario: 'NORA SCENE', firstMessage: 'Morning, {{user}}', examples: [{ user: 'Hi', reply: 'Hey.' }, { user: '', reply: '' }],
+    facts: 'The oven is\nnamed Bert.', style: 'scene', rating: 'sfw', tags: ['Female', 'nsfw'],
+};
+const createOwn = async (form: object, token = alice) => {
+    const response = await call('/characters', { body: form, token });
+    return { status: response.status, body: await response.json() as { id: string; error: string } };
+};
+
+test('a form becomes a complete card', () => {
+    const { data } = buildCard(parseForm(FORM));
+    expect(data).toMatchObject({
+        name: 'Nora Vale', tags: ['Female'], first_mes: 'Morning, {{user}}', mes_example: '<START>\n{{user}}: Hi\n{{char}}: Hey.',
+        description: '{{char}} is 34 years old. A baker.\n\nLikes: rye', personality: 'Warm.\n\nSays she hates mornings.',
+        extensions: { aichat: { tagline: 'Baker', rating: 'sfw', adult: true } },
+    });
+    expect(data.post_history_instructions).toContain('without sexual content');
+    expect(data.post_history_instructions).toMatch(/34 years old\. The oven is named Bert\.$/);
+    expect(parseCard('x', JSON.stringify(buildCard(parseForm({ ...FORM, rating: 'nsfw' }))))).toMatchObject({ nsfw: true, adult: true });
+});
+
+test('answers that do not work are explained', async () => {
+    for (const [change, message] of [
+        [{ name: ' ' }, 'Fill in "Name"'], [{ age: 17 }, '18 or older'], [{ age: '34' }, 'whole number'], [{ about: 5 }, 'must be text'],
+        [{ firstMessage: 'x'.repeat(3001) }, 'up to 3000'], [{ examples: [{ user: 'Hi', reply: '' }] }, 'both'],
+        [{ rating: 'nsfw', background: 'A 16-year-old girl.' }, 'under 18'], [{ rating: undefined }, 'rating'], [{ tags: [{}] }, 'must be text'],
+    ] as const) {
+        const { status, body } = await createOwn({ ...FORM, ...change });
+        expect(status).toBe(400);
+        expect(body.error).toContain(message);
+    }
+    expect(() => parseForm({ ...FORM, rating: 'nsfw', background: 'Taught for 15 years, and is 46 years old.' })).not.toThrow();
+});
+
+test('users chat with their own characters, which others cannot reach', async () => {
+    const { status, body: { id } } = await createOwn(FORM);
+    expect(status).toBe(201);
+    const list = async (token = alice) => (await (await call('/characters', { token })).json() as { id: string; own: boolean }[]).filter(item => item.own);
+    expect(await list()).toEqual([expect.objectContaining({ id, name: 'Nora Vale', own: true, nsfw: false })]);
+    expect(await list(bob)).toEqual([]);
+
+    const chatId = (await (await call('/chats', { body: { characterId: id } })).json() as { id: string }).id;
+    await eventsOf(await call(`/chats/${chatId}/reply`, { body: { content: 'Hey' } }));
+    expect(await savedTexts(chatId)).toEqual(['Morning, User', 'Hey', 'Hello there']);
+    expect(prompts[0]).toContain('NORA SCENE');
+
+    for (const [path, options] of [[`/characters/${id}/form`, {}], [`/characters/${id}/card`, {}], [`/characters/${id}`, { method: 'PUT', body: FORM }],
+        [`/characters/${id}`, { method: 'DELETE' }], ['/chats', { body: { characterId: id } }]] as const) {
+        expect((await call(path, { ...options, token: bob })).status).toBe(404);
+    }
+    // The site's own cards contain private prompts.
+    expect((await call('/characters/sam/card')).status).toBe(404);
+
+    expect((await call(`/characters/${id}`, { method: 'PUT', body: { ...FORM, name: 'Nell' } })).status).toBe(200);
+    expect(await (await call(`/characters/${id}/form`)).json()).toMatchObject({ name: 'Nell', age: 34 });
+    expect(await (await call(`/characters/${id}/card`)).json()).toMatchObject({ spec: 'chara_card_v2', data: { name: 'Nell' } });
+    expect((await call(`/characters/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(await list()).toEqual([]);
+    expect((await call(`/chats/${chatId}/reply`, { body: { content: 'Hey' } })).status).toBe(410);
+});
+
+test('without the characters table, only creating characters waits for the database update', async () => {
+    const old = await startFakeSupabase(0, 4);
+    try {
+        const base = await startApp(kobold.url, old.settings.url);
+        expect(await (await call('/characters', { base })).json()).toHaveLength(cards.length);
+        expect((await call('/chats', { base, body: { characterId: 'sam' } })).status).toBe(201);
+        const response = await call('/characters', { base, body: FORM });
+        expect(response.status).toBe(503);
+        expect(await response.text()).toContain('005_characters.sql');
+    } finally {
+        await old.close();
+    }
 });
 
 test('only characters marked as safe count as safe', () => {

@@ -108,6 +108,18 @@ test('a chat holds up to two different characters, and only the owner adds them'
         where m.chat_id = $1 order by v.variant_index`, [id])).rows).toEqual([{ character_id: 'a', content: 'One' }, { character_id: 'a', content: 'Two' }]);
 });
 
+test('created characters are adults, and stay with their owner', async () => {
+    const add = (user: string | null, form: object) => as(user, 'insert into characters (form) values ($1) returning id', [form]);
+    const { id } = (await add(ALICE, { age: 18 })).rows[0]!;
+    for (const form of [{ age: 17 }, {}, { age: null }, [18], { age: 18, about: 'x'.repeat(60000) }]) await expect(add(ALICE, form)).rejects.toThrow();
+    await expect(add(null, { age: 18 })).rejects.toThrow('permission denied');
+    expect((await as(BOB, 'select * from characters')).rows).toEqual([]);
+    expect((await as(BOB, 'update characters set form = $1', [{ age: 20 }])).affectedRows).toBe(0);
+    expect((await as(BOB, 'delete from characters')).affectedRows).toBe(0);
+    await expect(as(ALICE, 'update characters set user_id = $1', [BOB])).rejects.toThrow('permission denied');
+    expect((await as(ALICE, 'delete from characters where id = $1', [id])).affectedRows).toBe(1);
+});
+
 test('chats made before two characters were possible keep their character', async () => {
     const old = new PGlite();
     await old.exec(SUPABASE_PARTS);

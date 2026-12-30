@@ -13,7 +13,7 @@ const users = {
     'bob@example.com': '00000000-0000-4000-8000-00000000000b',
 } as const;
 
-const TABLES = ['profiles', 'chats', 'messages', 'message_variants'];
+const TABLES = ['profiles', 'chats', 'messages', 'message_variants', 'characters'];
 const FUNCTIONS = ['create_chat', 'append_message', 'add_variant', 'add_character'];
 const OPERATORS: Record<string, string> = { eq: '=', gte: '>=', lt: '<', neq: '<>' };
 
@@ -40,7 +40,7 @@ function userOf(request: IncomingMessage): string | null {
     return JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()).sub;
 }
 
-export async function startFakeSupabase(port = 0) {
+export async function startFakeSupabase(port = 0, migrations = Infinity) {
     const db = new PGlite();
     await db.exec(`
         create role anon; create role authenticated;
@@ -48,7 +48,7 @@ export async function startFakeSupabase(port = 0) {
         create function auth.uid() returns uuid language sql stable as
             $$ select nullif(current_setting('app.user_id', true), '')::uuid $$;
         grant usage on schema auth, public to anon, authenticated;`);
-    await applyMigrations(db);
+    await applyMigrations(db, 0, migrations);
     for (const id of Object.values(users)) await db.query('insert into auth.users values ($1)', [id]);
 
     async function rest(request: IncomingMessage, url: URL, body: any): Promise<{ status: number; data: unknown }> {

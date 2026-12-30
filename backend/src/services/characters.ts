@@ -32,6 +32,8 @@ export interface PublicCharacter {
     nsfw: boolean;
     adult: boolean;
     hasPortrait: boolean;
+    /** True when the user created this character. */
+    own: boolean;
 }
 
 function text(value: unknown): string {
@@ -78,12 +80,12 @@ export function parseCard(id: string, json: string): Character {
     };
 }
 
-/** Loads every card in the folder. A broken card is reported and skipped, so it cannot take the site down. */
 /** An 18+ character may only share a chat with characters whose card says they are adults. */
 export function canShareChat(characters: Character[]): boolean {
     return !characters.some(character => character.nsfw) || characters.every(character => character.adult);
 }
 
+/** Loads every card in the folder. A broken card is reported and skipped, so it cannot take the site down. */
 export async function loadCharacters(dir: string): Promise<Map<string, Character>> {
     const characters = new Map<string, Character>();
     const files = (await readdir(dir)).filter(file => file.endsWith('.json')).sort();
@@ -101,7 +103,7 @@ export async function loadCharacters(dir: string): Promise<Map<string, Character
     return characters;
 }
 
-export function toPublicCharacter(character: Character): PublicCharacter {
+export function toPublicCharacter(character: Character, own = false): PublicCharacter {
     return {
         id: character.id,
         name: character.name,
@@ -110,5 +112,6 @@ export function toPublicCharacter(character: Character): PublicCharacter {
         nsfw: character.nsfw,
         adult: character.adult,
         hasPortrait: character.portraitPath !== null,
+        own,
     };
 }

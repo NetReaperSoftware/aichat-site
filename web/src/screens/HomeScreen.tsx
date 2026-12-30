@@ -5,7 +5,7 @@ import { ChatList } from '../components/ChatList.tsx';
 import { Gallery } from '../components/Gallery.tsx';
 import { ProfileDialog } from '../components/ProfileDialog.tsx';
 import { getProfile, listChats, type Chat, type Profile } from '../data.ts';
-import { charactersLink, chatsLink, openChat } from '../navigation.ts';
+import { charactersLink, chatsLink, createCharacterLink, openChat } from '../navigation.ts';
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong.';
 
@@ -62,11 +62,14 @@ export function HomeScreen({ view, userId }: { view: 'characters' | 'chats'; use
                 <section aria-labelledby="page-title">
                     <div className="page-title">
                         <h2 id="page-title">Choose a character</h2>
-                        <button disabled={opening} onClick={() => void start()}>Start an empty chat</button>
+                        <div className="actions">
+                            <button disabled={opening} onClick={() => void start()}>Start an empty chat</button>
+                            <a className="button primary" href={createCharacterLink}>Create a character</a>
+                        </div>
                     </div>
                     <p className="muted">These are AI characters. What they say is made up.</p>
                     {characters?.length === 0 && <p>No characters were found on the chat server.</p>}
-                    {characters && characters.length > 0 && <Gallery characters={characters} disabled={opening} onPick={character => void start(character.id)} />}
+                    {characters && characters.length > 0 && <Gallery characters={characters} canEdit disabled={opening} onPick={character => void start(character.id)} />}
                 </section>
             ) : (
                 <section aria-labelledby="page-title">

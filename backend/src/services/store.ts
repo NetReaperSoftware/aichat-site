@@ -1,10 +1,14 @@
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
-import { resolveSettings, type ReplySettings } from '../config.ts';
+import { limits, resolveSettings, type ReplySettings } from '../config.ts';
+import { buildCard, parseForm, type CharacterForm } from './characterForm.ts';
+import { parseCard, type Character } from './characters.ts';
 import type { ChatTurn } from './prompt.ts';
 
 export class NotFoundError extends Error {}
 export class StoreOfflineError extends Error {}
 export class StoreError extends Error {}
+/** The characters table does not exist yet. */
+export class MissingTableError extends Error {}
 
 export interface StoredMessage extends ChatTurn {
     id: string;
@@ -42,6 +46,7 @@ interface Result<T> {
 
 function unwrap<T>({ data, error, status }: Result<T>): T {
     if (error) {
+        if (error.code === '42P01' || error.code === 'PGRST205') throw new MissingTableError(error.message);
         if (error.code === 'P0002') throw new NotFoundError(error.message);
         if (status === 0 || status >= 502) throw new StoreOfflineError(error.message);
         throw new StoreError(`${error.code ?? status}: ${error.message}`);
@@ -113,6 +118,40 @@ export class ChatStore {
 
     async setCharacters(chatId: string, characterIds: string[], title: string): Promise<void> {
         unwrap(await this.#client.from('chats').update({ character_ids: characterIds, title }).eq('id', chatId).select('id').maybeSingle());
+    }
+
+    /** The characters this user created, the newest first. */
+    async ownForms(): Promise<{ id: string; form: CharacterForm }[]> {
+        const result = await this.#client.from('characters').select('id, form').order('created_at', { ascending: false }).limit(limits.ownCharacters);
+        return unwrap<{ id: string; form: unknown }[]>(result).flatMap(({ id, form }) => {
+            try {
+                return [{ id, form: parseForm(form) }];
+            } catch {
+                return [];
+            }
+        });
+    }
+
+    async ownCharacters(): Promise<Character[]> {
+        try {
+            return (await this.ownForms()).map(({ id, form }) => parseCard(id, JSON.stringify(buildCard(form))));
+        } catch (error) {
+            // Everything else works without this table, so the site does not wait for the database update.
+            if (error instanceof MissingTableError) return [];
+            throw error;
+        }
+    }
+
+    async createCharacter(form: CharacterForm): Promise<string> {
+        return unwrap<{ id: string }>(await this.#client.from('characters').insert({ form }).select('id').single()).id;
+    }
+
+    async saveCharacter(id: string, form: CharacterForm): Promise<void> {
+        unwrap(await this.#client.from('characters').update({ form, updated_at: new Date().toISOString() }).eq('id', id).select('id').maybeSingle());
+    }
+
+    async deleteCharacter(id: string): Promise<void> {
+        unwrap(await this.#client.from('characters').delete().eq('id', id).select('id').maybeSingle());
     }
 
     async loadChat(id: string): Promise<StoredChat> {

@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { forgetCharacters } from './api.ts';
 import { supabase } from './supabaseClient.ts';
 
 interface Auth {
@@ -38,7 +39,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         // Also reports the saved session once, right after subscribing.
+        let userId: string | undefined;
         const { data } = supabase.auth.onAuthStateChange((_event, current) => {
+            // The list contains the user's own characters, so the next user must not get it.
+            if (current?.user.id !== userId) forgetCharacters();
+            userId = current?.user.id;
             setSession(current);
             setLoading(false);
         });

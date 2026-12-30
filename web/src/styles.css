@@ -89,6 +89,31 @@ dialog.profile { width: min(30rem, 100% - 2rem); }
 .tag-filter button { padding: .2rem .7rem; font-size: .85rem; }
 .tag-filter button.more { border-color: transparent; background: none; color: var(--accent); }
 .badge { margin-left: .5rem; padding: .1rem .4rem; border: 1px solid var(--danger); border-radius: .4rem; color: var(--danger); font-size: .75rem; }
+a.button { display: inline-block; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--raised); color: inherit; text-decoration: none; }
+a.button:hover { border-color: var(--muted); }
+a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.card-slot { position: relative; display: grid; }
+.edit-character { position: absolute; top: .6rem; right: .6rem; }
+.badge.own { border-color: var(--accent); color: var(--accent); }
+
+.character-form { padding-inline: max(1rem, (100% - 44rem) / 2); }
+.character-form form > * + *, .character-form section > * + * { margin-top: 1.5rem; }
+.character-form section h2 { margin-bottom: 1rem; }
+.character-form .field { margin: 0 0 1.4rem; }
+.character-form .field > p.muted { margin: 0 0 .4rem; }
+.character-form .field > textarea + p.muted, .character-form .field > input + p.muted { margin: .3rem 0 0; }
+.character-form fieldset { padding: 0; border: 0; min-width: 0; }
+.character-form legend { padding: 0; margin-bottom: .3rem; font-weight: 600; }
+.character-form legend .muted, .character-form label.check { font-weight: 400; }
+.character-form label.check { display: flex; align-items: baseline; padding: .3rem 0; }
+.character-form input.short { width: 9rem; }
+.character-form summary { padding: .7rem 0; border-block: 1px solid var(--line); cursor: pointer; }
+.character-form summary h2 { display: inline; }
+.character-form details[open] summary { margin-bottom: 1.2rem; }
+.example { display: grid; gap: .4rem; margin-bottom: 1rem; }
+.form-actions, .saved .actions { flex-wrap: wrap; }
+.form-actions .danger { margin-right: auto; }
+.saved .actions { justify-content: flex-start; }
 .tags { color: var(--muted); font-size: .85rem; }
 .tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--line); }
 .tabs a { padding: .5rem .1rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; }

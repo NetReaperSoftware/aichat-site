@@ -63,18 +63,21 @@ function automaticTitle(members: Character[]): string {
     return members.map(member => member.name).join(' & ').slice(0, 100) || 'New chat';
 }
 
-export function chatRoutes(characters: Map<string, Character>, kobold: KoboldClient): Router {
+export function chatRoutes(siteCharacters: Map<string, Character>, kobold: KoboldClient): Router {
     const router = Router();
     const queue = new ReplyQueue();
     const replyLimiter = new RateLimiter(limits.repliesPerMinute, 60_000);
     const active = new Map<string, { chatId: string; controller: AbortController }>();
 
-    function nameOf(characterId: string | null | undefined): string {
-        return characters.get(characterId ?? '')?.name ?? 'Someone';
+    /** Every character this user can chat with. */
+    async function charactersFor(store: ChatStore): Promise<Map<string, Character>> {
+        const own = await store.ownCharacters();
+        return new Map([...own.map(character => [character.id, character] as const), ...siteCharacters]);
     }
 
-    function promptFor(job: ReplyJob, members: Character[], chat: StoredChat, user: { userName: string; userAppearance: string }) {
+    function promptFor(job: ReplyJob, characters: Map<string, Character>, members: Character[], chat: StoredChat, user: { userName: string; userAppearance: string }) {
         const { history, speaker } = job;
+        const nameOf = (id: string | null | undefined) => characters.get(id ?? '')?.name ?? 'Someone';
         const shared = {
             ...user,
             history,
@@ -113,7 +116,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
 
         let last: ReplyEvent;
         try {
-            const chat = await store.loadChat(chatId);
+            const [chat, characters] = await Promise.all([store.loadChat(chatId), charactersFor(store)]);
             const members = chat.characterIds.flatMap(id => characters.get(id) ?? []);
             if (members.length < chat.characterIds.length) throw new HttpError(410, 'A character in this chat is no longer available.');
             // Checked again here, because users can write to their own chats directly.
@@ -131,7 +134,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
                 try {
                     await queue.run(userId, signal, async () => {
                         send({ type: 'writing' });
-                        const prompt = await promptFor(job, members, chat, { userName, userAppearance });
+                        const prompt = await promptFor(job, characters, members, chat, { userName, userAppearance });
                         signal.throwIfAborted();
                         for await (const text of kobold.streamReply(prompt, names, signal, chat.settings)) {
                             reply += text;
@@ -160,8 +163,8 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
         response.end();
     }
 
-    function characterOf(id: unknown): Character {
-        const character = typeof id === 'string' ? characters.get(id) : undefined;
+    async function characterOf(id: unknown, store: ChatStore): Promise<Character> {
+        const character = typeof id === 'string' ? (await charactersFor(store)).get(id) : undefined;
         if (!character) throw new HttpError(404, 'This character does not exist.');
         return character;
     }
@@ -177,14 +180,14 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
 
     async function greetingsOf(character: Character, store: ChatStore): Promise<string[]> {
         const { name: userName } = await store.profile();
-        return character.greetings.map(text => fillMacros(text, character.name, userName));
+        return character.greetings.map(text => fillMacros(text, character.name, userName).slice(0, MAX_STORED_LENGTH));
     }
 
     /** A chat with one character and their opening, or an empty chat when no character is given. */
     router.post('/', async (request, response) => {
         const { store } = sessionOf(response);
         const id: unknown = request.body?.characterId;
-        const character = id === undefined ? null : characterOf(id);
+        const character = id === undefined ? null : await characterOf(id, store);
         const greetings = character ? await greetingsOf(character, store) : [];
         const title = automaticTitle(character ? [character] : []);
         response.status(201).json({ id: await store.createChat(title, character?.id ?? null, greetings) });
@@ -195,7 +198,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
         const { store, userId } = sessionOf(response);
         const chatId = chatIdOf(request);
         if (active.get(userId)?.chatId === chatId) throw new HttpError(409, 'Wait until the reply is finished.');
-        const chat = await store.loadChat(chatId);
+        const [chat, characters] = await Promise.all([store.loadChat(chatId), charactersFor(store)]);
         const members = chat.characterIds.flatMap(id => characters.get(id) ?? []);
         // A title the user chose is never replaced.
         const titleWith = (next: Character[]) => chat.title === automaticTitle(members) ? automaticTitle(next) : chat.title;
@@ -203,7 +206,7 @@ export function chatRoutes(characters: Map<string, Character>, kobold: KoboldCli
     }
 
     router.post('/:id/characters', async (request, response) => {
-        const character = characterOf(request.body?.characterId);
+        const character = await characterOf(request.body?.characterId, sessionOf(response).store);
         const { store, chat, members, titleWith } = await chatToChange(request, response);
         if (chat.characterIds.includes(character.id)) throw new HttpError(409, `${character.name} is already in this chat.`);
         if (chat.characterIds.length >= MAX_CHARACTERS) throw new HttpError(409, `A chat can have up to ${MAX_CHARACTERS} characters.`);

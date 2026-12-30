@@ -3,8 +3,9 @@ import express from 'express';
 import { defaultSettings, limits, settingLimits } from './config.ts';
 import { handleErrors, HttpError } from './errors.ts';
 import { limitVisitors, requireUser } from './middleware/auth.ts';
+import { characterRoutes } from './routes/characters.ts';
 import { chatRoutes } from './routes/chats.ts';
-import { toPublicCharacter, type Character } from './services/characters.ts';
+import type { Character } from './services/characters.ts';
 import { secureWebsite } from './middleware/website.ts';
 import type { KoboldClient } from './services/kobold.ts';
 import type { SupabaseSettings } from './services/store.ts';
@@ -37,15 +38,7 @@ export function createApp({ characters, kobold, supabase, webOrigin, webDir }: A
     app.use(requireUser(supabase, limits.requestsPerMinute));
     app.use(express.json({ limit: '64kb' }));
 
-    app.get('/characters', (_request, response) => {
-        response.json([...characters.values()].map(toPublicCharacter));
-    });
-
-    app.get('/characters/:id/portrait', (request, response) => {
-        const portrait = characters.get(request.params.id)?.portraitPath;
-        if (!portrait) throw new HttpError(404, 'This character has no portrait.');
-        response.sendFile(portrait);
-    });
+    app.use('/characters', characterRoutes(characters));
 
     app.get('/settings', (_request, response) => {
         response.json({ defaults: defaultSettings, limits: settingLimits });

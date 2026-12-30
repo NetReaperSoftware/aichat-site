@@ -1,6 +1,7 @@
 import { useAuth } from './AuthContext.tsx';
 import { HealthNotice } from './components/HealthNotice.tsx';
 import { usePage } from './navigation.ts';
+import { CharacterScreen } from './screens/CharacterScreen.tsx';
 import { ChatScreen } from './screens/ChatScreen.tsx';
 import { HomeScreen } from './screens/HomeScreen.tsx';
 import { LoginScreen } from './screens/LoginScreen.tsx';
@@ -24,9 +25,9 @@ export function App() {
     return (
         <div className="app" key={session.user.id}>
             <HealthNotice />
-            {page.name === 'chat'
-                ? <ChatScreen key={page.id} chatId={page.id} />
-                : <HomeScreen view={page.name} userId={session.user.id} />}
+            {page.name === 'chat' && <ChatScreen key={page.id} chatId={page.id} />}
+            {page.name === 'character' && <CharacterScreen key={page.id} userId={session.user.id} characterId={page.id} />}
+            {(page.name === 'characters' || page.name === 'chats') && <HomeScreen view={page.name} userId={session.user.id} />}
         </div>
     );
 }

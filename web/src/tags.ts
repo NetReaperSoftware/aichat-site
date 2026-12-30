@@ -28,6 +28,8 @@ export function tagName(tag: string): string {
     return byLowerCase.get(tag.toLowerCase()) ?? tag.toLowerCase();
 }
 
+export const suggestedTags = Object.keys(KNOWN_TAGS);
+
 export function tagLabel(name: string): string {
     const picture = KNOWN_TAGS[name];
     return picture ? `${picture} ${name}` : name;

@@ -43,6 +43,10 @@ Both stop when you close them. Never share port 5001 (the model) or 5173 (the de
 | `npm test` | Runs the tests, with stand-ins for Supabase and the model |
 | `npm run build` | Builds the front end into `web/dist`, for `npm run live` |
 
+## Characters made by users
+
+Users fill in a form, and only they can see the result. The database keeps the answers, and `backend/src/services/characterForm.ts` turns them into a Character Card V2 with the site's own writing rules. Changing those rules there improves every created character. These characters must be 18 or older. The finished card can be downloaded.
+
 ## How replies work
 
 - Replies are sent as one JSON object per line: `saved`, `waiting`, `writing`, `token`, then `done` or `error`.

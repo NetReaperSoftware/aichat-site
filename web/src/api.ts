@@ -1,3 +1,4 @@
+import type { CharacterForm } from './characterForm.ts';
 import { readJsonLines } from './stream.ts';
 import { supabase } from './supabaseClient.ts';
 
@@ -14,6 +15,8 @@ export interface Character {
     /** True when the character is marked as an adult. */
     adult: boolean;
     hasPortrait: boolean;
+    /** True when this user created the character. */
+    own: boolean;
 }
 
 /** Matches ReplyEvent in backend/src/routes/chats.ts. */
@@ -56,11 +59,40 @@ async function request(path: string, body?: unknown, signal?: AbortSignal, metho
 
 let characters: Promise<Character[]> | null = null;
 
-/** Characters change only when the backend restarts, so one successful answer is kept. */
+/** The site's characters change only when the backend restarts, so one successful answer is kept. */
 export function getCharacters(): Promise<Character[]> {
     characters ??= request('/characters').then(response => response.json() as Promise<Character[]>);
     characters.catch(() => { characters = null; });
     return characters;
+}
+
+/** Needed after a change to the user's own characters, and when someone else logs in. */
+export function forgetCharacters(): void {
+    characters = null;
+}
+
+export async function getCharacterForm(id: string): Promise<CharacterForm> {
+    return await (await request(`/characters/${encodeURIComponent(id)}/form`)).json() as CharacterForm;
+}
+
+/** The character as a Character Card V2 file. */
+export async function getCard(id: string): Promise<Blob> {
+    const card: unknown = await (await request(`/characters/${encodeURIComponent(id)}/card`)).json();
+    return new Blob([JSON.stringify(card, null, 2)], { type: 'application/json' });
+}
+
+/** Saves a new character, or changes the one with the given id. Returns the id. */
+export async function saveCharacter(form: CharacterForm, id: string | null): Promise<string> {
+    const response = id
+        ? await request(`/characters/${encodeURIComponent(id)}`, form, undefined, 'PUT')
+        : await request('/characters', form);
+    forgetCharacters();
+    return (await response.json() as { id: string }).id;
+}
+
+export async function deleteCharacter(id: string): Promise<void> {
+    await request(`/characters/${encodeURIComponent(id)}`, undefined, undefined, 'DELETE');
+    forgetCharacters();
 }
 
 export type SettingName = 'temperature' | 'reply_tokens' | 'min_p' | 'repetition_penalty';
