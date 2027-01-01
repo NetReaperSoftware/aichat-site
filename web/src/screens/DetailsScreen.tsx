@@ -1,25 +1,30 @@
 import { useEffect, useState } from 'react';
-import { createChat, getCharacterForm, getCharacters, getOpening, type Character } from '../api.ts';
+import { createChat, getCharacterDetails, getCharacterForm, getCharacters, getOpening, type Character, type CharacterDetail } from '../api.ts';
 import type { CharacterForm } from '../characterForm.ts';
 import { MessageText } from '../components/MessageItem.tsx';
 import { Portrait } from '../components/Portrait.tsx';
+import { StarRating } from '../components/StarRating.tsx';
 import { charactersLink, editCharacterLink, openChat } from '../navigation.ts';
 import { tagLabel, tagsOf } from '../tags.ts';
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 
-/** The answers that say something about a character, in the order they are shown. */
+/** The answers that say something about a created character, in the order they are shown. */
 const ANSWERS = [
     ['about', 'Who they are'], ['personality', 'Personality'], ['contradiction', 'Something that does not add up'], ['appearance', 'Appearance'],
     ['background', 'Background'], ['likes', 'Likes'], ['dislikes', 'Dislikes'], ['laugh', 'How they laugh'], ['scenario', 'The scene'],
 ] as const satisfies (readonly [keyof CharacterForm, string])[];
 
+const detailsOf = (form: CharacterForm): CharacterDetail[] => [
+    { label: 'Age', text: String(form.age ?? '') },
+    ...ANSWERS.map(([field, label]) => ({ label, text: form[field] })),
+].filter(detail => detail.text);
+
 /** Everything the user may know about a character before starting a chat. */
 export function DetailsScreen({ characterId }: { characterId: string }) {
     const [character, setCharacter] = useState<Character | null | undefined>(undefined);
     const [opening, setOpening] = useState<string | null>(null);
-    /** Only for characters that the user created. The details of the site's own cards are private. */
-    const [form, setForm] = useState<CharacterForm | null>(null);
+    const [details, setDetails] = useState<CharacterDetail[]>([]);
     const [starting, setStarting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +37,8 @@ export function DetailsScreen({ characterId }: { characterId: string }) {
             setCharacter(found);
             if (!found) return;
             getOpening(characterId).then(text => { if (current) setOpening(text); }, fail);
-            if (found.own) getCharacterForm(characterId).then(result => { if (current) setForm(result); }, fail);
+            const loading = found.own ? getCharacterForm(characterId).then(detailsOf) : getCharacterDetails(characterId);
+            loading.then(result => { if (current) setDetails(result); }, fail);
         }, fail);
         return () => { current = false; };
     }, [characterId]);
@@ -64,6 +70,7 @@ export function DetailsScreen({ characterId }: { characterId: string }) {
                             {character.own && <span className="badge own">Yours</span>}
                         </h1>
                         {character.tagline && <p>{character.tagline}</p>}
+                        <StarRating characterId={character.id} />
                         {tags.length > 0 && <ul className="tag-list" aria-label="Tags">{tags.map(tag => <li key={tag}>{tagLabel(tag)}</li>)}</ul>}
                         <div className="actions">
                             <button className="primary" disabled={starting} onClick={() => void start()}>Start a chat</button>
@@ -73,14 +80,17 @@ export function DetailsScreen({ characterId }: { characterId: string }) {
                 </div>
             )}
             {error && <p className="error" role="alert">{error}</p>}
-            {form && (
-                <section aria-labelledby="about-title">
-                    <h2 id="about-title">About {form.name}</h2>
+            {character && details.length > 0 && (
+                // Nothing is a spoiler for the user who wrote it.
+                <details className="about" open={character.own}>
+                    <summary>
+                        <h2>About {character.name}</h2>
+                        {!character.own && <span className="muted">Contains spoilers. You may prefer to find these things out in a chat.</span>}
+                    </summary>
                     <dl>
-                        <div><dt>Age</dt><dd>{form.age}</dd></div>
-                        {ANSWERS.map(([field, label]) => form[field] && <div key={field}><dt>{label}</dt><dd>{form[field]}</dd></div>)}
+                        {details.map(({ label, text }, index) => <div key={index}><dt>{label}</dt><dd>{text}</dd></div>)}
                     </dl>
-                </section>
+                </details>
             )}
             {opening && (
                 <section aria-labelledby="opening-title">

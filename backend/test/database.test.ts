@@ -120,6 +120,25 @@ test('created characters are adults, and stay with their owner', async () => {
     expect((await as(ALICE, 'delete from characters where id = $1', [id])).affectedRows).toBe(1);
 });
 
+test('everyone sees the average of the stars, but not who gave them', async () => {
+    const rate = async (user: string | null, stars: number | null) =>
+        (await as(user, 'select rate_character(\'june-hale\', $1) as rating', [stars])).rows[0]!.rating;
+    expect(await rate(ALICE, 2)).toEqual({ average: 2, count: 1, mine: 2 });
+    expect(await rate(ALICE, 5)).toEqual({ average: 5, count: 1, mine: 5 });
+    expect(await rate(BOB, 4)).toEqual({ average: 4.5, count: 2, mine: 4 });
+    for (const stars of [0, 6]) await expect(rate(BOB, stars)).rejects.toThrow('stars_check');
+    expect((await as(BOB, 'select user_id, stars from character_ratings')).rows).toEqual([{ user_id: BOB, stars: 4 }]);
+    expect((await as(BOB, 'update character_ratings set stars = 1 where user_id = $1', [ALICE])).affectedRows).toBe(0);
+    await expect(as(BOB, 'insert into character_ratings (user_id, character_id, stars) values ($1, \'x\', 1)', [ALICE])).rejects.toThrow('permission denied');
+    await expect(rate(null, 5)).rejects.toThrow('permission denied');
+    await expect(as(null, 'select character_rating(\'june-hale\')')).rejects.toThrow('permission denied');
+    expect((await as(BOB, 'select character_averages($1) as all', [['june-hale', 'nobody']])).rows[0]!.all).toEqual({ 'june-hale': { average: 4.5, count: 2 } });
+    expect((await as(BOB, 'select character_averages($1) as all', [['nobody']])).rows[0]!.all).toEqual({});
+    await expect(as(null, 'select character_averages($1)', [['june-hale']])).rejects.toThrow('permission denied');
+    expect(await rate(BOB, null)).toEqual({ average: 5, count: 1, mine: null });
+    expect((await as(BOB, 'select character_rating(\'nobody\') as rating')).rows[0]!.rating).toEqual({ average: null, count: 0, mine: null });
+});
+
 test('chats made before two characters were possible keep their character', async () => {
     const old = new PGlite();
     await old.exec(SUPABASE_PARTS);

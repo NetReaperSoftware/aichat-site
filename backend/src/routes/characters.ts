@@ -3,7 +3,7 @@ import { limits } from '../config.ts';
 import { HttpError } from '../errors.ts';
 import { sessionOf } from '../middleware/auth.ts';
 import { buildCard, parseForm, type CharacterForm } from '../services/characterForm.ts';
-import { toPublicCharacter, type Character } from '../services/characters.ts';
+import { characterDetails, toPublicCharacter, type Character } from '../services/characters.ts';
 import { fillMacros } from '../services/prompt.ts';
 
 /** The site's characters, and the ones that the user created. */
@@ -24,7 +24,7 @@ export function characterRoutes(characters: Map<string, Character>): Router {
         response.sendFile(portrait);
     });
 
-    /** The first message, which every new chat shows anyway. The rest of a card stays private. */
+    /** The first message, which every new chat shows anyway. */
     router.get('/:id/opening', async (request, response) => {
         const { store } = sessionOf(response);
         const { id } = request.params;
@@ -33,7 +33,18 @@ export function characterRoutes(characters: Map<string, Character>): Router {
         response.json({ text: fillMacros(character.greetings[0]!, character.name, (await store.profile()).name) });
     });
 
-    /** The answers of a character that the user created. The site's own cards stay private. */
+    /** What users may read about one of the site's characters. The prompts in the card stay private. */
+    router.get('/:id/details', async (request, response) => {
+        const character = characters.get(request.params.id);
+        if (!character) throw new HttpError(404, 'This character does not exist.');
+        const { name } = await sessionOf(response).store.profile();
+        response.json(characterDetails(character).map(({ label, text }) => ({
+            label: fillMacros(label, character.name, name),
+            text: fillMacros(text, character.name, name),
+        })));
+    });
+
+    /** The answers of a character that the user created. The site's own cards have none. */
     async function ownForm(request: Request, response: Response): Promise<{ id: string; form: CharacterForm }> {
         const { id } = request.params;
         const saved = (await sessionOf(response).store.ownForms()).find(item => item.id === id);

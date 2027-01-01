@@ -10,7 +10,7 @@ export interface Check {
     passed: boolean;
 }
 
-const TABLES = ['profiles', 'chats', 'messages', 'message_variants', 'characters'] as const;
+const TABLES = ['profiles', 'chats', 'messages', 'message_variants', 'characters', 'character_ratings'] as const;
 
 const FORM = { name: 'Access check', age: 30 };
 
@@ -34,6 +34,8 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
         if (character.error) throw new Error(`Could not create a test character: ${character.error.message}`);
         const characterId = character.data.id as string;
         created.push({ owner, table: 'characters', id: characterId });
+        const rating = await owner.client.rpc('rate_character', { p_character_id: characterId, p_stars: 3 });
+        if (rating.error) throw new Error(`Could not rate a test character: ${rating.error.message}`);
         return { chatId, characterId, messageId: message.data.id as string };
     }
 
@@ -42,7 +44,8 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
         const messages = await client.from('messages').select('id').eq('chat_id', chatId);
         const versions = await client.from('message_variants').select('content').eq('message_id', messageId);
         const character = await client.from('characters').select('form').eq('id', characterId).maybeSingle();
-        return character.data?.form?.name === FORM.name && chat.data?.title === 'Access check' && messages.data?.length === 1
+        const rating = await client.from('character_ratings').select('stars').eq('character_id', characterId).maybeSingle();
+        return rating.data?.stars === 3 && character.data?.form?.name === FORM.name && chat.data?.title === 'Access check' && messages.data?.length === 1
             && versions.data?.length === 1 && versions.data[0]?.content === 'Private text';
     }
 
@@ -60,6 +63,7 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
                     client.from('messages').select('*').eq('chat_id', chatId),
                     client.from('message_variants').select('*').eq('message_id', messageId),
                     client.from('characters').select('*').eq('id', characterId),
+                    client.from('character_ratings').select('*').eq('user_id', owner.userId),
                 ]);
                 // A failed connection must not count as proof that access is closed.
                 const settled = reads.every(read => read.status > 0 && read.status < 500);
@@ -77,6 +81,8 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
                     client.from('message_variants').insert({ message_id: messageId, variant_index: 9, content: 'Added' }),
                 ]);
                 check(`${who}: cannot add messages`, added.every(result => result.error !== null && result.status > 0));
+                await client.from('character_ratings').update({ stars: 1 }).eq('user_id', owner.userId);
+                await client.from('character_ratings').delete().eq('user_id', owner.userId);
                 await client.from('characters').delete().eq('id', characterId);
                 await client.from('messages').delete().eq('chat_id', chatId);
                 await client.from('chats').delete().eq('id', chatId);
@@ -93,6 +99,7 @@ export async function checkAccess(first: Account, second: Account, visitor: Supa
         check('Signed out: cannot create a character', visitorCharacter.error !== null && visitorCharacter.status > 0);
     } finally {
         for (const { owner, table, id } of created) {
+            if (table === 'characters') await owner.client.rpc('rate_character', { p_character_id: id, p_stars: null });
             const { error } = await owner.client.from(table).delete().eq('id', id);
             if (error) console.error(`Could not remove the test row ${id} from ${table}: ${error.message}`);
         }

@@ -13,8 +13,8 @@ const users = {
     'bob@example.com': '00000000-0000-4000-8000-00000000000b',
 } as const;
 
-const TABLES = ['profiles', 'chats', 'messages', 'message_variants', 'characters'];
-const FUNCTIONS = ['create_chat', 'append_message', 'add_variant', 'add_character'];
+const TABLES = ['profiles', 'chats', 'messages', 'message_variants', 'characters', 'character_ratings'];
+const FUNCTIONS = ['create_chat', 'append_message', 'add_variant', 'add_character', 'character_rating', 'rate_character', 'character_averages'];
 const OPERATORS: Record<string, string> = { eq: '=', gte: '>=', lt: '<', neq: '<>' };
 
 /** Runs every migration in order, as the owner does in the SQL Editor. Optionally only some of them. */

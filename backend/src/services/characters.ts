@@ -23,7 +23,7 @@ export interface Character {
     portraitPath: string | null;
 }
 
-/** The only character fields the browser may see. */
+/** What the browser gets to know about every character in the list. */
 export interface PublicCharacter {
     id: string;
     name: string;
@@ -101,6 +101,34 @@ export async function loadCharacters(dir: string): Promise<Map<string, Character
         }
     }
     return characters;
+}
+
+/** A part of a card that users may read. Matches CharacterDetail in web/src/api.ts. */
+export interface CharacterDetail {
+    label: string;
+    text: string;
+}
+
+/** A label at the start of a paragraph, such as "Background: " in a card's description. */
+const LABEL = /^(\p{Lu}[^:.\n]{0,39}|\{\{(?:char|user)\}\}[^:.\n]{0,39}):\s+/u;
+
+/**
+ * The description, personality and scene of a card, split at the labels in the description.
+ * The prompts, writing rules and example dialogue are left out, because those stay private.
+ */
+export function characterDetails(character: Character): CharacterDetail[] {
+    const details: CharacterDetail[] = [];
+    // Cards often put the dislikes right behind the likes.
+    for (const paragraph of character.description.split(/\s*\n\s*\n\s*|\s+(?=Dislikes: )/).filter(Boolean)) {
+        const label = LABEL.exec(paragraph);
+        const last = details.at(-1);
+        if (label) details.push({ label: label[1]!, text: paragraph.slice(label[0].length) });
+        else if (last) last.text += `\n\n${paragraph}`;
+        else details.push({ label: 'Who they are', text: paragraph });
+    }
+    details.push({ label: 'Personality', text: character.personality }, { label: 'The scene', text: character.scenario });
+    return details.filter(detail => detail.text)
+        .map(({ label, text }) => ({ label, text: text.charAt(0).toUpperCase() + text.slice(1) }));
 }
 
 export function toPublicCharacter(character: Character, own = false): PublicCharacter {

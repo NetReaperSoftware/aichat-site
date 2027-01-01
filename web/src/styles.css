@@ -106,9 +106,22 @@ a.button.primary { background: var(--accent); border-color: var(--accent); color
 .details dl { display: grid; gap: .9rem; margin: 0; }
 .details dt { color: var(--muted); font-size: .9rem; }
 .details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.about { border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
+.about summary { padding: 1rem; border-radius: 1rem; cursor: pointer; }
+.about summary h2 { display: inline; }
+.about summary .muted { display: block; margin-top: .2rem; font-size: .9rem; }
+.about dl { padding: 0 1rem 1rem; }
 .tag-list { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tag-list li { padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 2rem; color: var(--muted); font-size: .85rem; }
 .message.opening { max-width: none; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
+
+.rating { display: grid; gap: .2rem; }
+.card-rating { font-size: .9rem; }
+.rating .star, .card-rating .star, .stars .on { color: var(--accent); }
+.rate { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; }
+.stars { display: flex; margin-left: -.3rem; }
+.stars button { padding: .2rem .3rem; border: 0; background: none; font-size: 1.5rem; line-height: 1.2; }
+.stars button:hover:not(:disabled) { color: var(--accent); }
 
 .character-form { padding-inline: max(1rem, (100% - 44rem) / 2); }
 .character-form form > * + *, .character-form section > * + * { margin-top: 1.5rem; }

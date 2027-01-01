@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Character } from '../api.ts';
+import { getAverages, type Averages } from '../data.ts';
 import { editCharacterLink } from '../navigation.ts';
 import { matchesSearch, tagsInUse, tagsOf } from '../tags.ts';
 import { CharacterSearch } from './CharacterSearch.tsx';
@@ -19,6 +20,17 @@ export function Gallery({ characters, disabled, canEdit = false, onPick }: Props
     const [rating, setRating] = useRating();
     const [search, setSearch] = useState('');
     const [chosenTags, setChosenTags] = useState<string[]>([]);
+    const [averages, setAverages] = useState<Averages>({});
+
+    // One text, so a new list with the same characters does not ask again.
+    const ids = characters.map(character => character.id).join('\n');
+    useEffect(() => {
+        if (!ids) return;
+        let current = true;
+        // The cards work without stars, so a failure is only logged.
+        getAverages(ids.split('\n')).then(result => { if (current) setAverages(result); }, console.error);
+        return () => { current = false; };
+    }, [ids]);
 
     const rated = characters.filter(character => matchesRating(character, rating));
     const visible = rated.filter(character => matchesSearch(character, search, chosenTags));
@@ -46,6 +58,12 @@ export function Gallery({ characters, disabled, canEdit = false, onPick }: Props
                                     {character.nsfw && <span className="badge">18+</span>}
                                     {character.own && <span className="badge own">Yours</span>}
                                 </strong>
+                                {averages[character.id] && (
+                                    <span className="card-rating">
+                                        <span className="star" aria-hidden="true">★</span> {averages[character.id]!.average.toFixed(1)}{' '}
+                                        <span className="muted">({averages[character.id]!.count})</span>
+                                    </span>
+                                )}
                                 <span>{character.tagline}</span>
                                 <span className="tags">{tagsOf(character).join(' · ')}</span>
                             </span>

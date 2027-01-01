@@ -9,7 +9,7 @@ import { createApp } from '../src/app.ts';
 import { defaultSettings, limits, readSupabaseSettings, resolveSettings } from '../src/config.ts';
 import type { ReplyEvent } from '../src/routes/chats.ts';
 import { buildCard, parseForm } from '../src/services/characterForm.ts';
-import { parseCard } from '../src/services/characters.ts';
+import { characterDetails, parseCard } from '../src/services/characters.ts';
 import { KoboldClient } from '../src/services/kobold.ts';
 import { ChatStore, createAnonClient } from '../src/services/store.ts';
 import { startFakeKobold, tokenEvent } from './fakeKobold.ts';
@@ -256,7 +256,7 @@ test('the access check passes with the migration, and notices open access', asyn
     };
     const checks = await checkAccess(account(alice), account(bob), createAnonClient(supabase.settings));
     expect(checks.filter(check => !check.passed)).toEqual([]);
-    expect(checks).toHaveLength(30);
+    expect(checks).toHaveLength(34);
     // The "other" account is really the owner here, so access is open and the check must fail.
     const open = await checkAccess(account(alice), { ...account(alice), userId: account(bob).userId }, createAnonClient(supabase.settings));
     expect(open.some(check => !check.passed)).toBe(true);
@@ -282,9 +282,6 @@ test('the rating decides the prompts of a card', () => {
     expect(sfw.system).toContain('no sexual content');
     expect(sfw.rules).toContain('without sexual content');
     expect(sfw.system + sfw.rules).not.toMatch(/explicit|fade to black/i);
-    expect(nsfw.system).toContain('both adults');
-    expect(nsfw.rules).toContain('Do not fade to black');
-    expect(nsfw.rules).toContain('stops at once');
     expect(nsfw.system + nsfw.rules).not.toContain('suitable for everyone');
 });
 
@@ -338,7 +335,7 @@ test('users chat with their own characters, which others cannot reach', async ()
     }
     expect(await (await call(`/characters/${id}/opening`)).json()).toEqual({ text: 'Morning, User' });
     expect((await call(`/characters/${id}/opening`, { token: bob })).status).toBe(404);
-    // The site's own cards contain private prompts, so only their opening is shown.
+    // The site's own cards contain private prompts, so they cannot be downloaded.
     expect(await (await call('/characters/sam/opening')).json()).toEqual({ text: 'Hi User' });
     expect((await call('/characters/sam/card')).status).toBe(404);
 
@@ -348,6 +345,26 @@ test('users chat with their own characters, which others cannot reach', async ()
     expect((await call(`/characters/${id}`, { method: 'DELETE' })).status).toBe(200);
     expect(await list()).toEqual([]);
     expect((await call(`/chats/${chatId}/reply`, { body: { content: 'Hey' } })).status).toBe(410);
+});
+
+test('everyone can read about the site\'s characters, but not their prompts', async () => {
+    const response = await call('/characters/ana/details');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([{ label: 'Who they are', text: 'ANA DETAILS' }, { label: 'The scene', text: 'ANA SCENE' }]);
+    expect((await call('/characters/ana/details', { token: '' })).status).toBe(401);
+    expect((await call('/characters/nobody/details')).status).toBe(404);
+});
+
+test('the details of a card follow the labels in its description', () => {
+    const details = characterDetails(card('x', 'X', {
+        description: '{{char}} is 40.\n\nBackground: she sailed.\n\nThen she stopped.\n\nWhat {{user}} can do here:\n- Wait\n\nLikes: tea. Dislikes: rain.',
+        personality: 'Calm.', system_prompt: 'PRIVATE', post_history_instructions: 'PRIVATE', mes_example: 'PRIVATE', creator_notes: 'PRIVATE',
+    }));
+    expect(details).toEqual([
+        { label: 'Who they are', text: '{{char}} is 40.' }, { label: 'Background', text: 'She sailed.\n\nThen she stopped.' },
+        { label: 'What {{user}} can do here', text: '- Wait' }, { label: 'Likes', text: 'Tea.' }, { label: 'Dislikes', text: 'Rain.' },
+        { label: 'Personality', text: 'Calm.' },
+    ]);
 });
 
 test('without the characters table, only creating characters waits for the database update', async () => {

@@ -73,8 +73,8 @@ export async function saveChatSettings(id: string, settings: ChatSettings): Prom
 
 /** Explains which file to run when the database does not have the needed columns yet. */
 function checkColumns<T>(result: Result<T> & { error: { code?: string } | null }, migration: string): NonNullable<T> {
-    // Undefined column, or a column not known to the Supabase interface.
-    if (['42703', 'PGRST204'].includes(result.error?.code ?? '')) {
+    // An undefined column, or a column or function that the Supabase interface does not know.
+    if (['42703', 'PGRST204', 'PGRST202'].includes(result.error?.code ?? '')) {
         throw new Error(`This needs a database update. Run supabase/migrations/${migration} in the Supabase SQL Editor.`);
     }
     return check(result);
@@ -114,6 +114,31 @@ export async function deleteMessagesFrom(chatId: string, position: number): Prom
 export interface Profile {
     display_name: string;
     appearance: string;
+}
+
+/** The stars of everyone together, and the user's own. */
+export interface CharacterStars {
+    average: number | null;
+    count: number;
+    mine: number | null;
+}
+
+const RATINGS_MIGRATION = '006_character_ratings.sql';
+
+export async function getCharacterStars(characterId: string): Promise<CharacterStars> {
+    return checkColumns(await supabase.rpc('character_rating', { p_character_id: characterId }), RATINGS_MIGRATION);
+}
+
+export type Averages = Record<string, { average: number; count: number }>;
+
+/** The average stars by character id. Characters without ratings are left out. */
+export async function getAverages(characterIds: string[]): Promise<Averages> {
+    return checkColumns(await supabase.rpc('character_averages', { p_character_ids: characterIds }), '007_character_averages.sql');
+}
+
+/** Saves the user's stars, or removes them with null. Returns the new totals. */
+export async function rateCharacter(characterId: string, stars: number | null): Promise<CharacterStars> {
+    return checkColumns(await supabase.rpc('rate_character', { p_character_id: characterId, p_stars: stars }), RATINGS_MIGRATION);
 }
 
 export const NAME_LIMIT = 40;

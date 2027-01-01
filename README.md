@@ -6,7 +6,7 @@ A website where signed-in users chat with AI characters. It runs on one PC, and 
 - `backend/`: Express server. Checks the login, builds prompts, and streams replies from KoboldCpp.
 - `supabase/migrations/`: tables, access rules and functions.
 
-Character cards are private. The backend reads them from `../characters`, outside this repository (or from `CHARACTERS_DIR`).
+The prompts in character cards are private: the system prompt, writing rules and example dialogue never reach the browser. Everyone signed in can read a card's description, personality, scenario and first message on the details screen. Paragraphs in the description that start with a label, such as `Background:`, get their own heading there. The backend reads the cards from `../characters`, outside this repository (or from `CHARACTERS_DIR`).
 
 In a card, `data.extensions.aichat` holds the `tagline` and the `rating`: `"sfw"` or `"nsfw"`. A card without a rating, or with an `nsfw` tag, counts as 18+. Suggested `tags` are listed in `web/src/tags.ts`; others work too.
 
@@ -46,6 +46,10 @@ Both stop when you close them. Never share port 5001 (the model) or 5173 (the de
 ## Characters made by users
 
 Users fill in a form, and only they can see the result. The database keeps the answers, and `backend/src/services/characterForm.ts` turns them into a Character Card V2 with the site's own writing rules. The chosen rating, SFW or 18+, decides the default system prompt and instructions (`RATING_PROMPTS`). Changing those rules there changes every created character, also existing ones. These characters must be 18 or older. The finished card can be downloaded.
+
+## Stars
+
+Users can give each character one to five stars on the details screen. The average is also on the character cards. Everyone signed in sees the average and the number of ratings, but not who gave them. This is separate from a card's `rating`, which is SFW or 18+.
 
 ## How replies work
 

@@ -76,6 +76,17 @@ export async function getOpening(id: string): Promise<string> {
     return (await (await request(`/characters/${encodeURIComponent(id)}/opening`)).json() as { text: string }).text;
 }
 
+/** Matches CharacterDetail in backend/src/services/characters.ts. */
+export interface CharacterDetail {
+    label: string;
+    text: string;
+}
+
+/** What users may read about one of the site's characters. Created characters have a form instead. */
+export async function getCharacterDetails(id: string): Promise<CharacterDetail[]> {
+    return await (await request(`/characters/${encodeURIComponent(id)}/details`)).json() as CharacterDetail[];
+}
+
 export async function getCharacterForm(id: string): Promise<CharacterForm> {
     return await (await request(`/characters/${encodeURIComponent(id)}/form`)).json() as CharacterForm;
 }
