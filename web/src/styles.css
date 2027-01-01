@@ -6,6 +6,7 @@
     --line: #333a44;
     --text: #e9e6e1;
     --muted: #a3a9b2;
+    --action: #9db7dc;
     --accent: #f0a35e;
     --on-accent: #24160a;
     --danger: #ff8f85;
@@ -176,7 +177,7 @@ a.button.primary { background: var(--accent); border-color: var(--accent); color
 .message.user { align-self: flex-end; max-width: 80%; }
 .message.user .text { padding: .6rem .95rem; border-radius: 1rem 1rem .25rem 1rem; background: var(--raised); }
 .message .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.message em { color: #c8ccd2; }
+.text .action, .message.user em { color: var(--action); }
 .message:has(.edit) { width: 100%; max-width: 100%; }
 .edit textarea { min-height: 9rem; field-sizing: content; max-height: 60dvh; }
 .edit .actions { margin-top: .5rem; }

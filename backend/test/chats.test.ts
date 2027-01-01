@@ -132,7 +132,7 @@ test('a chat starts with the greetings, and replies are streamed and saved', asy
         { type: 'done', stopped: false },
     ]);
     expect(prompts[0]).toContain('SAM SCENE');
-    expect(prompts[0]).toMatch(/Hi User<\/s>\[INST\]Hey\[\/INST\]$/);
+    expect(prompts[0]).toMatch(/Hi User<\/s>\[INST\]Hey\n\n\(Write Sam's reply [^[]*\)\[\/INST\]$/);
     expect(await savedTexts(id)).toEqual(['Hi User', 'Hey', 'Hello there']);
 });
 
@@ -153,7 +153,7 @@ test('each chat uses its own settings, and the defaults for the rest', async () 
     const id = await newChat();
     const reply = async () => { await (await call(`/chats/${id}/reply`, { body: { content: 'Hey' } })).text(); };
     await reply();
-    expect(lastRequest).toMatchObject({ temperature: 1, max_length: 350, min_p: 0.05, rep_pen: 1.1 });
+    expect(lastRequest).toMatchObject({ temperature: 1, max_length: 600, min_p: 0.05, rep_pen: 1.1 });
     await createAnonClient(supabase.settings, alice).from('chats').update({ temperature: 0.7, reply_tokens: 120 }).eq('id', id);
     await reply();
     expect(lastRequest).toMatchObject({ temperature: 0.7, max_length: 120, min_p: 0.05, rep_pen: 1.1 });
@@ -414,7 +414,7 @@ test('an empty chat keeps a scene, and the character who joins uses it instead o
     expect((await add(id, 'sam', true)).status).toBe(200);
     expect(await load(id)).toMatchObject({ title: 'Sam', characterIds: ['sam'], openedBy: null });
     await (await call(`/chats/${id}/continue`, { body: {} })).text();
-    expect(prompts[0]).toContain('[INST]We are on a boat.[/INST]');
+    expect(prompts[0]).toContain('[INST]We are on a boat.\n\n(Write Sam\'s reply ');
     expect(prompts[0]).not.toContain('SAM SCENE');
     expect(await savedTexts(id)).toEqual(['We are on a boat.', 'Hello there']);
 });

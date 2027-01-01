@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Character } from '../api.ts';
 import { STORED_LIMIT, type Message } from '../data.ts';
-import { splitFormatting } from '../messages.ts';
+import { splitFormatting, splitReply } from '../messages.ts';
 import { Portrait } from './Portrait.tsx';
 
 export function MessageText({ text }: { text: string }) {
@@ -11,6 +11,19 @@ export function MessageText({ text }: { text: string }) {
                 if (part.style === 'italic') return <em key={index}>{part.text}</em>;
                 if (part.style === 'bold') return <strong key={index}>{part.text}</strong>;
                 return part.text;
+            })}
+        </div>
+    );
+}
+
+/** What a character wrote: actions look different from speech. */
+export function ReplyText({ text }: { text: string }) {
+    return (
+        <div className="text">
+            {splitReply(text).map(({ text: content, style, speech }, index) => {
+                if (style === 'bold') return <strong key={index}>{content}</strong>;
+                if (!speech) return <i className="action" key={index}>{content}</i>;
+                return style === 'italic' ? <em key={index}>{content}</em> : content;
             })}
         </div>
     );
@@ -48,6 +61,8 @@ export function MessageItem({ message, author, speaker, isLatest, busy, onRegene
         if (target) onSelect(target.variant_index);
     };
 
+    const Text = message.role === 'user' ? MessageText : ReplyText;
+
     async function save() {
         const content = draft?.trim();
         if (content && version && await onEdit(version.id, content)) setDraft(null);
@@ -56,7 +71,7 @@ export function MessageItem({ message, author, speaker, isLatest, busy, onRegene
     return (
         <article className={`message ${message.role}`} aria-label={`Message from ${author}`}>
             {speaker && <Speaker character={speaker} />}
-            {draft === null ? <MessageText text={version.content} /> : (
+            {draft === null ? <Text text={version.content} /> : (
                 <div className="edit">
                     <textarea aria-label="Edit message" value={draft} maxLength={STORED_LIMIT} autoFocus
                         onChange={event => setDraft(event.target.value)}

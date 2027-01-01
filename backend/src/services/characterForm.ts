@@ -122,15 +122,21 @@ const RATING_PROMPTS: Record<CharacterForm['rating'], { system: string; rules: s
     },
 };
 
+/** Without these the model tends to write loose single lines. */
+const LENGTH_RULES = [
+    'Length: 180 to 280 words, in three or four paragraphs.',
+    'Write full paragraphs of three to five sentences. Each one develops a complete thought, with speech, action and description woven together. Do not string together single-line paragraphs.',
+    'Describe what can be seen, heard, smelled or felt, with concrete details that fit this moment and differ from the last reply. The extra length comes from {{char}} and the surroundings, never from {{user}}.',
+];
+
 const STYLE_RULES = {
     scene: [
-        'One or two short paragraphs.',
         'The scene leads: something happens in every reply. {{char}} does something, finds something, or the surroundings change.',
         '{{char}} shows interest by acting and by telling, more than by asking.',
         'End on an action, a discovery or a remark that {{user}} can react to.',
     ],
     talk: [
-        'One or two short paragraphs, mostly spoken words with a little action.',
+        'Spoken words carry the reply, with action and description around them.',
         'The conversation leads: {{char}} answers what {{user}} said, then adds an opinion, a memory or a joke of their own.',
         '{{char}} has their own mind, and may disagree or change the subject.',
         'Often end on a remark or an action that {{user}} can react to.',
@@ -142,6 +148,7 @@ export function buildCard(form: CharacterForm) {
     const paragraphs = (...parts: (string | false)[]) => parts.filter(Boolean).join('\n\n');
     const likes = [form.likes && `Likes: ${form.likes}`, form.dislikes && `Dislikes: ${form.dislikes}`].filter(Boolean).join('\n');
     const rules = [
+        ...LENGTH_RULES,
         ...STYLE_RULES[form.style],
         'New small details are welcome, as long as they fit what is already known about {{char}}.',
         ...(form.laugh ? [`How {{char}} laughs, when something is funny to them: ${form.laugh}`] : []),

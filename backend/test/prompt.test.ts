@@ -27,7 +27,8 @@ test('formats a chat for the model', async () => {
     expect(prompt).toMatch(/^\[SYSTEM_PROMPT\]Write Ada's next reply .* Ada and Sam\. Be brief\./);
     expect(prompt).toContain('Ada knows Sam.');
     expect(prompt).not.toMatch(/\{\{|<START>/);
-    expect(prompt.endsWith('[/SYSTEM_PROMPT]Hi Sam</s>[INST]One\n\nTwo[/INST]')).toBe(true);
+    expect(prompt).toContain('[/SYSTEM_PROMPT]Hi Sam</s>[INST]One\n\nTwo\n\n(Write Ada\'s reply at the full length');
+    expect(prompt).toMatch(/for Sam\.\)\[\/INST\]$/);
 });
 
 test('makes control tags from users harmless', async () => {

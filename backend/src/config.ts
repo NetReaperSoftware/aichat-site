@@ -17,7 +17,7 @@ export const config = {
     charactersDir: process.env.CHARACTERS_DIR ?? path.resolve(siteRoot, '../characters'),
 };
 
-export const contextTokens = 16384;
+export const contextTokens = 24576;
 
 /** What a user may change for each chat. The names match the columns of the chats table. */
 export interface ReplySettings {
@@ -29,7 +29,7 @@ export interface ReplySettings {
 
 export const defaultSettings: ReplySettings = {
     temperature: 1,
-    reply_tokens: 350,
+    reply_tokens: 600,
     min_p: 0.05,
     repetition_penalty: 1.1,
 };

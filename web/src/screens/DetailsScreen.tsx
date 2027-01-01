@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createChat, getCharacterDetails, getCharacterForm, getCharacters, getOpening, type Character, type CharacterDetail } from '../api.ts';
 import type { CharacterForm } from '../characterForm.ts';
-import { MessageText } from '../components/MessageItem.tsx';
+import { ReplyText } from '../components/MessageItem.tsx';
 import { Portrait } from '../components/Portrait.tsx';
 import { StarRating } from '../components/StarRating.tsx';
 import { charactersLink, editCharacterLink, openChat } from '../navigation.ts';
@@ -95,7 +95,7 @@ export function DetailsScreen({ characterId }: { characterId: string }) {
             {opening && (
                 <section aria-labelledby="opening-title">
                     <h2 id="opening-title">How the chat starts</h2>
-                    <div className="message opening"><MessageText text={opening} /></div>
+                    <div className="message opening"><ReplyText text={opening} /></div>
                 </section>
             )}
         </main>

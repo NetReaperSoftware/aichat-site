@@ -23,6 +23,8 @@ export interface PromptOptions {
 export class PromptTooLongError extends Error {}
 
 const BASE_INSTRUCTION = 'Write {{char}}\'s next reply in a fictional chat between {{char}} and {{user}}.';
+/** Goes right before the reply. Rules that stand only at the top of a long prompt lose their hold on the length. */
+const REPLY_REMINDER = '(Write {{char}}\'s reply at the full length given in the rules, in well-developed paragraphs. Do not write words, actions or thoughts for {{user}}.)';
 const CONTROL_TAG = /\[(\/?[A-Z]+(?:_[A-Z]+)*)\]/g;
 const SPECIAL_TOKEN = /<(\/?s|unk|pad)>/g;
 
@@ -50,7 +52,7 @@ export function buildSystemPrompt(character: Character, userName: string, userAp
         character.personality && `{{char}}'s personality: ${character.personality}`,
         useScenario && character.scenario && `Scenario: ${character.scenario}`,
         userAppearance && `{{user}}'s appearance, as {{user}} describes it: ${userAppearance}`,
-        examples && `Examples of how {{char}} talks. They are not part of this chat:\n${examples}`,
+        examples && `Examples of how {{char}} talks. They show the voice, not the length of a reply, and are not part of this chat:\n${examples}`,
         character.postHistoryInstructions,
     ].filter(Boolean).join('\n\n');
     return neutraliseTags(fillMacros(sections, character.name, neutraliseTags(userName)));
@@ -97,7 +99,7 @@ export function buildGroupSystemPrompt(members: Character[], userName: string, u
     const profiles = members.map(member => fillMacros([
         `About {{char}}:\n${member.groupDescription || member.description}`,
         member.personality && `{{char}}'s personality: ${member.personality}`,
-        member.exampleDialogue && `Examples of how {{char}} talks. They are not part of this chat:\n${member.exampleDialogue.replace(/<START>/gi, '***').trim()}`,
+        member.exampleDialogue && `Examples of how {{char}} talks. They show the voice, not the length of a reply, and are not part of this chat:\n${member.exampleDialogue.replace(/<START>/gi, '***').trim()}`,
     ].filter(Boolean).join('\n\n'), member.name, userName));
     return neutraliseTags([
         `This is a fictional chat between ${[userName, ...names].join(' and ')}. Every reply is written for one character, who is named before it. The messages show where they are and what is happening.`,
@@ -149,7 +151,9 @@ export async function buildPrompt(options: PromptOptions): Promise<string> {
         throw new Error('The last message must come from the user');
     }
     const systemPrompt = buildSystemPrompt(character, userName, userAppearance, useScenario);
-    return fitPrompt(start => formatPrompt(systemPrompt, history.slice(start)), history.length, maxPromptTokens, countTokens);
+    const reminder = fillMacros(REPLY_REMINDER, character.name, userName);
+    const turns: ChatTurn[] = [...history, { role: 'user', content: reminder }];
+    return fitPrompt(start => formatPrompt(systemPrompt, turns.slice(start)), history.length, maxPromptTokens, countTokens);
 }
 
 /** Leaves out the oldest messages when the chat no longer fits. The newest one always stays. */

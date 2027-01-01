@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { getCharacters, MESSAGE_LIMIT, stopReply, streamReply, type Character, type ReplyRequest } from '../api.ts';
 import { CharactersDialog } from '../components/CharactersDialog.tsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
-import { MessageItem, MessageText, Speaker } from '../components/MessageItem.tsx';
+import { MessageItem, MessageText, ReplyText, Speaker } from '../components/MessageItem.tsx';
 import { Portraits } from '../components/Portrait.tsx';
 import { SettingsDialog } from '../components/SettingsDialog.tsx';
 import { Sidebar } from '../components/Sidebar.tsx';
@@ -224,7 +224,7 @@ export function ChatScreen({ chatId }: { chatId: string }) {
                         {live && memberIds.length > 0 && (
                             <article className="message assistant" aria-label={`${find(live.speakerId)?.name ?? names} is replying`}>
                                 {speakerOf(live.speakerId) && <Speaker character={speakerOf(live.speakerId)!} />}
-                                {live.text ? <MessageText text={live.text} /> : <p className="muted" role="status">{live.status}</p>}
+                                {live.text ? <ReplyText text={live.text} /> : <p className="muted" role="status">{live.status}</p>}
                             </article>
                         )}
                         {!live && canWrite && members.length === 1 && latest?.role === 'user' && (

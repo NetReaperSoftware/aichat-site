@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Character } from '../src/api.ts';
 import type { Message } from '../src/data.ts';
-import { mergeNewest, splitFormatting } from '../src/messages.ts';
+import { mergeNewest, splitFormatting, splitReply } from '../src/messages.ts';
 import { readJsonLines } from '../src/stream.ts';
 import { matchesSearch, tagsInUse } from '../src/tags.ts';
 
@@ -13,6 +13,23 @@ test('formatting needs paired marks around words, and HTML stays text', () => {
     for (const text of ['2 * 3 * 4', '*open', '**', '**open', '*one\ntwo*', '#1 fan', 'Room # 4']) {
         expect(splitFormatting(text)).toEqual([{ text, style: 'plain' }]);
     }
+});
+
+/** Actions in (brackets), speech in <these>. */
+const marked = (text: string) => splitReply(text).map(part => part.speech ? '<' + part.text + '>' : '(' + part.text + ')').join('');
+
+test('a reply is split into speech and actions, with or without asterisks', () => {
+    const result = '(They snarl. )<"Human,">( they add: )<"What?">';
+    expect(marked('They snarl. "Human," they add: "What?"')).toBe(result);
+    expect(marked('*They snarl.* "Human," *they add:* "What?"').replaceAll(')(', '')).toBe(result);
+    expect(marked('He nods. “Yes.” He sits.')).toBe('(He nods. )<“Yes.”>( He sits.)');
+    expect(splitReply('"I *know* it."')[1]).toEqual({ text: 'know', style: 'italic', speech: true });
+});
+
+test('unfinished quotes and marks do not spill over', () => {
+    expect(marked('"Wait\nShe stops.')).toBe('<"Wait>(\nShe stops.)');
+    expect(marked('*She turns')).toBe('(She turns)');
+    expect(marked('A 6" bolt, 2 * 3 and 2*3.')).toBe('(A 6" bolt, 2 * 3 and 2*3.)');
 });
 
 test('headings and bold labels are shown without their marks', () => {
