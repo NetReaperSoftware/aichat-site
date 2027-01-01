@@ -273,6 +273,28 @@ const createOwn = async (form: object, token = alice) => {
     return { status: response.status, body: await response.json() as { id: string; error: string } };
 };
 
+test('the rating decides the prompts of a card', () => {
+    const prompts = (rating: string) => {
+        const { system_prompt, post_history_instructions } = buildCard(parseForm({ ...FORM, rating })).data;
+        return { system: system_prompt, rules: post_history_instructions };
+    };
+    const [sfw, nsfw] = [prompts('sfw'), prompts('nsfw')];
+    expect(sfw.system).toContain('no sexual content');
+    expect(sfw.rules).toContain('without sexual content');
+    expect(sfw.system + sfw.rules).not.toMatch(/explicit|fade to black/i);
+    expect(nsfw.system).toContain('both adults');
+    expect(nsfw.rules).toContain('Do not fade to black');
+    expect(nsfw.rules).toContain('stops at once');
+    expect(nsfw.system + nsfw.rules).not.toContain('suitable for everyone');
+});
+
+test('a laugh is optional, and becomes a rule for each reply', () => {
+    const rules = (change: object) => buildCard(parseForm({ ...FORM, ...change })).data.post_history_instructions;
+    expect(rules({ laugh: ' A short\nsnort. ' })).toContain('funny to them: A short snort.\n');
+    expect(rules({})).not.toContain('laughs');
+    expect(() => rules({ laugh: 'x'.repeat(201) })).toThrow('How they laugh');
+});
+
 test('a form becomes a complete card', () => {
     const { data } = buildCard(parseForm(FORM));
     expect(data).toMatchObject({
@@ -314,7 +336,10 @@ test('users chat with their own characters, which others cannot reach', async ()
         [`/characters/${id}`, { method: 'DELETE' }], ['/chats', { body: { characterId: id } }]] as const) {
         expect((await call(path, { ...options, token: bob })).status).toBe(404);
     }
-    // The site's own cards contain private prompts.
+    expect(await (await call(`/characters/${id}/opening`)).json()).toEqual({ text: 'Morning, User' });
+    expect((await call(`/characters/${id}/opening`, { token: bob })).status).toBe(404);
+    // The site's own cards contain private prompts, so only their opening is shown.
+    expect(await (await call('/characters/sam/opening')).json()).toEqual({ text: 'Hi User' });
     expect((await call('/characters/sam/card')).status).toBe(404);
 
     expect((await call(`/characters/${id}`, { method: 'PUT', body: { ...FORM, name: 'Nell' } })).status).toBe(200);

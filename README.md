@@ -45,7 +45,7 @@ Both stop when you close them. Never share port 5001 (the model) or 5173 (the de
 
 ## Characters made by users
 
-Users fill in a form, and only they can see the result. The database keeps the answers, and `backend/src/services/characterForm.ts` turns them into a Character Card V2 with the site's own writing rules. Changing those rules there improves every created character. These characters must be 18 or older. The finished card can be downloaded.
+Users fill in a form, and only they can see the result. The database keeps the answers, and `backend/src/services/characterForm.ts` turns them into a Character Card V2 with the site's own writing rules. The chosen rating, SFW or 18+, decides the default system prompt and instructions (`RATING_PROMPTS`). Changing those rules there changes every created character, also existing ones. These characters must be 18 or older. The finished card can be downloaded.
 
 ## How replies work
 

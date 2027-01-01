@@ -71,6 +71,11 @@ export function forgetCharacters(): void {
     characters = null;
 }
 
+/** The message a new chat with this character starts with. */
+export async function getOpening(id: string): Promise<string> {
+    return (await (await request(`/characters/${encodeURIComponent(id)}/opening`)).json() as { text: string }).text;
+}
+
 export async function getCharacterForm(id: string): Promise<CharacterForm> {
     return await (await request(`/characters/${encodeURIComponent(id)}/form`)).json() as CharacterForm;
 }

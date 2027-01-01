@@ -4,6 +4,7 @@ import { HttpError } from '../errors.ts';
 import { sessionOf } from '../middleware/auth.ts';
 import { buildCard, parseForm, type CharacterForm } from '../services/characterForm.ts';
 import { toPublicCharacter, type Character } from '../services/characters.ts';
+import { fillMacros } from '../services/prompt.ts';
 
 /** The site's characters, and the ones that the user created. */
 export function characterRoutes(characters: Map<string, Character>): Router {
@@ -21,6 +22,15 @@ export function characterRoutes(characters: Map<string, Character>): Router {
         const portrait = characters.get(request.params.id)?.portraitPath;
         if (!portrait) throw new HttpError(404, 'This character has no portrait.');
         response.sendFile(portrait);
+    });
+
+    /** The first message, which every new chat shows anyway. The rest of a card stays private. */
+    router.get('/:id/opening', async (request, response) => {
+        const { store } = sessionOf(response);
+        const { id } = request.params;
+        const character = characters.get(id) ?? (await store.ownCharacters()).find(item => item.id === id);
+        if (!character) throw new HttpError(404, 'This character does not exist.');
+        response.json({ text: fillMacros(character.greetings[0]!, character.name, (await store.profile()).name) });
     });
 
     /** The answers of a character that the user created. The site's own cards stay private. */

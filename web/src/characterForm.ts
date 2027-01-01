@@ -12,6 +12,7 @@ export interface CharacterForm {
     background: string;
     likes: string;
     dislikes: string;
+    laugh: string;
     scenario: string;
     firstMessage: string;
     examples: { user: string; reply: string }[];
@@ -22,7 +23,7 @@ export interface CharacterForm {
 }
 
 export type TextField = 'name' | 'tagline' | 'about' | 'personality' | 'contradiction' | 'appearance' | 'background'
-    | 'likes' | 'dislikes' | 'scenario' | 'firstMessage' | 'facts';
+    | 'likes' | 'dislikes' | 'laugh' | 'scenario' | 'firstMessage' | 'facts';
 
 export const MAX_EXAMPLES = 3;
 export const EXAMPLE_LENGTH = { user: 300, reply: 1000 };
@@ -30,7 +31,7 @@ export const MAX_TAGS = 10;
 
 export const emptyForm: CharacterForm = {
     name: '', tagline: '', age: null, about: '', personality: '', contradiction: '', appearance: '', background: '',
-    likes: '', dislikes: '', scenario: '', firstMessage: '', examples: [{ user: '', reply: '' }], facts: '',
+    likes: '', dislikes: '', laugh: '', scenario: '', firstMessage: '', examples: [{ user: '', reply: '' }], facts: '',
     style: 'scene', rating: 'sfw', tags: [],
 };
 

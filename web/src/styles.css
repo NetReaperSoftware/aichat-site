@@ -96,6 +96,20 @@ a.button.primary { background: var(--accent); border-color: var(--accent); color
 .edit-character { position: absolute; top: .6rem; right: .6rem; }
 .badge.own { border-color: var(--accent); color: var(--accent); }
 
+.details { padding-inline: max(1rem, (100% - 44rem) / 2); }
+.details-top { display: flex; align-items: flex-start; gap: 1.5rem; }
+.details-top .portrait.large { width: 14rem; aspect-ratio: 3 / 4; border-radius: 1rem; object-position: center 25%; }
+.details-intro { flex: 1; display: grid; gap: .8rem; min-width: 0; overflow-wrap: anywhere; }
+.details-intro .badge { display: inline-block; vertical-align: middle; }
+.details-intro .actions { justify-content: flex-start; flex-wrap: wrap; margin-top: .4rem; }
+.details section h2 { margin-bottom: .8rem; }
+.details dl { display: grid; gap: .9rem; margin: 0; }
+.details dt { color: var(--muted); font-size: .9rem; }
+.details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tag-list { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tag-list li { padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 2rem; color: var(--muted); font-size: .85rem; }
+.message.opening { max-width: none; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
+
 .character-form { padding-inline: max(1rem, (100% - 44rem) / 2); }
 .character-form form > * + *, .character-form section > * + * { margin-top: 1.5rem; }
 .character-form section h2 { margin-bottom: 1rem; }
@@ -210,6 +224,19 @@ dialog.settings { width: min(32rem, 100% - 2rem); }
     .drawer-open .sidebar { visibility: visible; transform: none; }
     .drawer-open .backdrop { display: block; position: absolute; inset: 0; z-index: 1; border: 0; border-radius: 0; background: rgb(0 0 0 / .55); }
     .tools button.small { min-height: 2.25rem; }
+    /* One card per row, with a narrow picture on the left. */
+    .cards { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+    .card { flex-direction: row; align-items: center; min-width: 0; min-height: 11.25rem; padding: .6rem; border-radius: .8rem; }
+    .card .portrait.large { align-self: stretch; width: 5.5rem; height: 9.9rem; aspect-ratio: auto; border-radius: .6rem; object-position: center 25%; font-size: 2rem; }
+    .card-text { grid-template-columns: minmax(0, 1fr); flex: 1; gap: .35rem; padding: 0 .2rem 0 .85rem; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .card-text strong { font-size: 1.05rem; }
+    .card-text > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .card-text > .tags { font-size: .8rem; -webkit-line-clamp: 2; }
+    .card .badge { display: inline-block; margin-left: .35rem; padding: 0 .3rem; font-size: .7rem; }
+    .details-top { gap: 1rem; }
+    .details-top .portrait.large { width: 7.5rem; font-size: 2.5rem; }
+    .edit-character { top: 50%; right: .6rem; transform: translateY(-50%); padding: .45rem .7rem; font-size: .85rem; }
+    .card-slot:has(.edit-character) .card-text { padding-right: 3.6rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

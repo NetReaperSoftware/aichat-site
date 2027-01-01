@@ -196,6 +196,10 @@ export function CharacterScreen({ userId, characterId }: { userId: string; chara
                     {text('background', { label: 'Background', max: 1500, rows: 3, placeholder: 'He was a mountain rescuer for fifteen years, until a fall broke his left knee.' })}
                     {text('likes', { label: 'Likes', max: 300, placeholder: 'strong tea, maps, card games' })}
                     {text('dislikes', { label: 'Dislikes', max: 300, placeholder: 'wasted firewood, being thanked' })}
+                    {text('laugh', {
+                        label: 'How they laugh', max: 200, hint: 'Describe the sound or what they do, so they do not all laugh the same way.',
+                        placeholder: 'A short huff through his nose. When something really gets him, a wheeze he tries to hide.',
+                    })}
                     {text('facts', {
                         label: 'Facts they must get right', max: 800, rows: 3, hint: 'The AI makes up what it does not know. If it gets something wrong in a chat, add it here.',
                         placeholder: 'His left knee is the bad one. Biscuit is a female dog. His sister Nora runs a bookshop.',
